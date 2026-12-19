@@ -24,15 +24,13 @@
 - Fast local tests: `mvn test`
 - Full local gate (includes Checkstyle at `verify`): `mvn verify`
 - Coverage profile: `mvn -Pcoverage verify`
-- OpenRewrite profile (recipes in `rewrite.yml`): `mvn -Popen-rewrite process-sources` and `mvn -Popen-rewrite prepare-package`
 - Release/signing profile: `mvn -Pgithub verify`
-- CI profile (`ci-profile`) auto-activates when `env.CI=true` and skips the OpenRewrite run execution; do not rely on OpenRewrite applying source changes in CI.
 - If Maven dependency resolution fails with cert issues, check your local Maven mirror/proxy trust setup before changing project code.
 ## Style and Tooling Constraints
 - Checkstyle rules are in `config/checkstyle/geojson4j_checks.xml` (Google-style base, 160-char line limit, no star imports).
 - Suppressions are minimal and intentional in `config/checkstyle/checkstyle-suppressions.xml`.
-- Apache 2 license headers are expected; OpenRewrite is configured to add/maintain them (`rewrite.yml`).
-- **Import ordering is NOT managed by OpenRewrite** (OrderImports uses auto-detection, not the configured style). After running `mvn -Popen-rewrite process-sources`, use IntelliJ "Optimize Imports" (⌥⌘O) to restore correct static-first import order matching `geojson4j_checks.xml`.
+- Apache 2 license headers are expected.
+- Optional OpenRewrite recipes are retained in `rewrite.yml` for standalone, on-demand CLI use; they are not integrated into Maven or CI.
 ## Integration Points
 - External API surface is Jackson-based serialization/deserialization of `GeoJson` and `Geometry`.
 - Jackson 3.x is used (`tools.jackson:jackson-bom:3.1.4`); when adding Jackson dependencies use the `tools.jackson.*` groupId (e.g., `tools.jackson.core:jackson-databind`).

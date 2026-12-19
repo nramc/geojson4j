@@ -33,9 +33,9 @@
 - Fast checks: `mvn test`
 - Full local gate: `mvn verify` (includes Checkstyle)
 - Coverage profile: `mvn -Pcoverage verify`
-- OpenRewrite profile: `mvn -Popen-rewrite process-sources` and `mvn -Popen-rewrite prepare-package`
 
 ## Style Constraints
 - Follow Checkstyle in `config/checkstyle/geojson4j_checks.xml` (Google-style base, 160-char line limit, no star imports).
-- Keep Apache 2 headers; OpenRewrite (`rewrite.yml`) is configured to maintain them.
+- Keep Apache 2 license headers.
+- Optional OpenRewrite recipes are retained in `rewrite.yml` for standalone, on-demand CLI use; they are not integrated into Maven or CI.
 

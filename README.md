@@ -248,12 +248,6 @@ mvn verify
 
 # With code-coverage report
 mvn -Pcoverage verify
-
-# Apply OpenRewrite recipes (license headers, static-analysis fixes …)
-mvn -Popen-rewrite process-sources
-
-# Dry-run OpenRewrite (check without applying)
-mvn -Popen-rewrite prepare-package
 ```
 
 Code style is enforced by Checkstyle (`config/checkstyle/geojson4j_checks.xml`):
@@ -301,7 +295,7 @@ Distributed under the **Apache License 2.0**. See [`LICENSE`](./LICENSE) for ful
 |-------------------------------------------------|--------------------------------------|
 | [Jackson](https://github.com/FasterXML/jackson) | JSON serialization / deserialization |
 | [SonarCloud](https://sonarcloud.io/)            | Static analysis & quality gate       |
-| [OpenRewrite](https://docs.openrewrite.org/)    | Automated code refactoring           |
+| [OpenRewrite](https://docs.openrewrite.org/)    | On-demand code refactoring via CLI   |
 | [Renovate](https://docs.renovatebot.com/)       | Automated dependency updates         |
 
 ---
