@@ -5,14 +5,14 @@ This directory contains all code-style tooling configuration for `geojson4j`.
 ## Overview
 
 The project uses **Google Java Style** as its baseline, with a small set of deliberate
-project-specific overrides applied consistently across all three enforcement layers:
+project-specific overrides applied consistently across the Checkstyle and IDE configuration:
 
 | Layer        | File                                      | Role                                                    |
 |--------------|-------------------------------------------|---------------------------------------------------------|
 | Checkstyle   | `checkstyle/geojson4j_checks.xml`         | Build-time enforcement (`mvn verify`)                   |
 | IntelliJ     | `intellij/intellij-java-google-style.xml` | Stock Google style (unchanged)                          |
 | EditorConfig | `/.editorconfig`                          | IDE + editor overrides on top of the XML                |
-| OpenRewrite  | `/rewrite.yml`                            | Auto-format during `mvn -Popen-rewrite process-sources` |
+| OpenRewrite recipes | `/rewrite.yml`                      | Optional standalone CLI use; not part of Maven or CI   |
 
 ---
 
