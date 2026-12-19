@@ -226,7 +226,6 @@ public class PolygonCoordinates implements Validatable, Serializable {
         return errors;
     }
 
-
     /**
      * Validates the polygon coordinates (exterior and holes).
      *
