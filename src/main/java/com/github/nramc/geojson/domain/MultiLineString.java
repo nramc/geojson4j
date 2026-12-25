@@ -78,7 +78,7 @@ public final class MultiLineString extends Geometry {
     @JsonCreator
     public MultiLineString(@JsonProperty("type") String type, @JsonProperty("coordinates") List<List<Position>> coordinates) {
         super(type);
-        this.coordinates = Collections.unmodifiableList(coordinates);
+        this.coordinates = coordinates == null ? null : Collections.unmodifiableList(coordinates);
     }
 
     /**
@@ -127,12 +127,12 @@ public final class MultiLineString extends Geometry {
         }
 
         // Validate each line in the coordinates
-        if (coordinates.stream().anyMatch(positions -> positions.size() < 2)) {
+        if (CollectionUtils.emptyIfNull(coordinates).stream().anyMatch(positions -> positions.size() < 2)) {
             errors.add(ValidationError.of("coordinates", "coordinates is not valid, minimum 2 positions required", "coordinates.invalid.min.length"));
         }
 
         // Validate each position in the coordinates
-        coordinates.stream().flatMap(Collection::stream)
+        CollectionUtils.emptyIfNull(coordinates).stream().flatMap(Collection::stream)
                 .map(Position::validate).filter(ValidationResult::hasErrors)
                 .map(ValidationResult::getErrors)
                 .forEach(errors::addAll);

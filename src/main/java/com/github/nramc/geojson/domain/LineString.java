@@ -80,7 +80,7 @@ public final class LineString extends Geometry {
     @JsonCreator
     public LineString(@JsonProperty("type") String type, @JsonProperty("coordinates") List<Position> coordinates) {
         super(type);
-        this.coordinates = Collections.unmodifiableList(coordinates);
+        this.coordinates = coordinates == null ? null : Collections.unmodifiableList(coordinates);
     }
 
     /**

@@ -35,6 +35,11 @@ class MultiLineStringTest {
     private static final JsonMapper JSON_MAPPER = new JsonMapper();
 
     @Test
+    void noArgumentConstructor_shouldAllowValidationOfMissingCoordinates() {
+        assertThat(new MultiLineString().isValid()).isFalse();
+    }
+
+    @Test
     void deserialization_withValidLongitudeAndLatitude_shouldCreateValidObject() {
         String json = """
                 { "type": "MultiLineString", "coordinates": [ [ [100.0, 0.0], [101.0, 1.0] ], [ [102.0, 2.0], [103.0, 3.0] ], [ [104.0, 4.0], [105.0, 5.0] ], [ [106.0, 6.0], [107.0, 7.0] ], [ [108.0, 8.0], [109.0, 9.0] ] ] }""";

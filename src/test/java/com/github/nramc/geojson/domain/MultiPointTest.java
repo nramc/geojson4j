@@ -35,6 +35,11 @@ class MultiPointTest {
     private static final JsonMapper JSON_MAPPER = new JsonMapper();
 
     @Test
+    void noArgumentConstructor_shouldAllowValidationOfMissingCoordinates() {
+        assertThat(new MultiPoint().isValid()).isFalse();
+    }
+
+    @Test
     void serialization_withLongitudeAndLatitude_shouldProvideValidJson() {
         MultiPoint multiPoint = MultiPoint.of(
                 Position.of(100, 50),
