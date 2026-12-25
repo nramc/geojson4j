@@ -81,18 +81,36 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
      * The properties are copied to ensure immutability.
      * </p>
      *
-     * @param type       The type of the feature. It should be "Feature" as per the GeoJSON specification.
-     * @param id         The identifier for the feature. Can be null if no identifier is provided.
-     * @param geometry   The geometry representing the feature's shape. Can be null for an unlocated feature.
+     * @param type The type of the feature. It should be "Feature" as per the GeoJSON specification.
+     * @param id The identifier for the feature. Can be null if no identifier is provided.
+     * @param geometry The geometry representing the feature's shape. Can be null for an unlocated feature.
      * @param properties A map of properties associated with the feature. Can be empty or null.
+     */
+    public Feature(
+            @JsonProperty("type") String type,
+            @JsonProperty("id") Serializable id,
+            @JsonProperty("geometry") Geometry geometry,
+            @JsonProperty("properties") Map<String, Serializable> properties) {
+        this(type, id, geometry, properties, null);
+    }
+
+    /**
+     * Constructs a Feature with the given members and optional bounding box.
+     *
+     * @param type the GeoJSON type literal
+     * @param id the optional feature identifier
+     * @param geometry the optional feature geometry
+     * @param properties the feature properties
+     * @param bbox the optional RFC 7946 bounding box
      */
     @JsonCreator
     public Feature(
             @JsonProperty("type") String type,
             @JsonProperty("id") Serializable id,
             @JsonProperty("geometry") Geometry geometry,
-            @JsonProperty("properties") Map<String, Serializable> properties) {
-        super(type);
+            @JsonProperty("properties") Map<String, Serializable> properties,
+            @JsonProperty("bbox") BoundingBox bbox) {
+        super(type, bbox);
         this.id = id;
         this.geometry = geometry;
         Map<String, Serializable> copiedProperties = new HashMap<>(MapUtils.emptyIfNull(properties));
@@ -103,9 +121,9 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
     /**
      * Constructs a Feature using the legacy string identifier API.
      *
-     * @param type       The type of the feature.
-     * @param id         The string identifier, or null if none is provided.
-     * @param geometry   The geometry representing the feature's shape.
+     * @param type The type of the feature.
+     * @param id The string identifier, or null if none is provided.
+     * @param geometry The geometry representing the feature's shape.
      * @param properties A map of properties associated with the feature.
      */
     public Feature(String type, String id, Geometry geometry, Map<String, Serializable> properties) {
@@ -119,8 +137,8 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
      * If validation fails, it throws a {@link GeoJsonValidationException} with details about the validation errors.
      * </p>
      *
-     * @param id         The identifier for the feature. Can be null if no identifier is provided.
-     * @param geometry   The geometry representing the feature's shape. Can be null for an unlocated feature.
+     * @param id The identifier for the feature. Can be null if no identifier is provided.
+     * @param geometry The geometry representing the feature's shape. Can be null for an unlocated feature.
      * @param properties A map of properties associated with the feature. Can be empty or null.
      * @return A validated {@link Feature} object.
      * @throws GeoJsonValidationException if the Feature is invalid according to GeoJSON validation rules.
@@ -130,16 +148,43 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
     }
 
     /**
+     * Creates a validated Feature with an optional RFC 7946 bounding box.
+     *
+     * @param id the optional feature identifier
+     * @param geometry the optional feature geometry
+     * @param properties the feature properties
+     * @param bbox the optional 2D or 3D bounding box
+     * @return a validated Feature
+     */
+    public static Feature of(String id, Geometry geometry, Map<String, Serializable> properties, BoundingBox bbox) {
+        return of((Serializable) id, geometry, properties, bbox);
+    }
+
+    /**
      * Factory method to create a validated {@link Feature} with a string or numeric id.
      *
-     * @param id         The string or numeric identifier, or null if none is provided.
-     * @param geometry   The geometry representing the feature's shape. Can be null for an unlocated feature.
+     * @param id The string or numeric identifier, or null if none is provided.
+     * @param geometry The geometry representing the feature's shape. Can be null for an unlocated feature.
      * @param properties A map of properties associated with the feature. Can be empty or null.
      * @return A validated {@link Feature} object.
      * @throws GeoJsonValidationException if the Feature is invalid according to GeoJSON validation rules.
      */
     public static Feature of(Serializable id, Geometry geometry, Map<String, Serializable> properties) {
         return ValidationUtils.validateAndThrowErrorIfInvalid(new Feature(FEATURE, id, geometry, MapUtils.emptyIfNull(properties)));
+    }
+
+    /**
+     * Creates a validated Feature with an optional RFC 7946 bounding box.
+     *
+     * @param id the optional string or numeric feature identifier
+     * @param geometry the optional feature geometry
+     * @param properties the feature properties
+     * @param bbox the optional 2D or 3D bounding box
+     * @return a validated Feature
+     */
+    public static Feature of(Serializable id, Geometry geometry, Map<String, Serializable> properties, BoundingBox bbox) {
+        return ValidationUtils.validateAndThrowErrorIfInvalid(
+                new Feature(FEATURE, id, geometry, MapUtils.emptyIfNull(properties), bbox));
     }
 
     /**
@@ -198,6 +243,11 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
         return geometry;
     }
 
+    @Override
+    int getCoordinateDimension() {
+        return geometry == null ? 0 : geometry.getCoordinateDimension();
+    }
+
     /**
      * Gets the identifier for the Feature.
      *
@@ -246,6 +296,7 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
                 .filter(ValidationResult::hasErrors)
                 .map(ValidationResult::getErrors)
                 .ifPresent(errors::addAll);
+        addBboxValidationErrors(errors);
 
         return new ValidationResult(errors);
     }
@@ -260,7 +311,8 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
      */
     @Override
     public String toString() {
-        return MessageFormat.format("Feature'{'type=''{0}'', id=''{1}'', geometry={2}, properties={3}'}'", type, id, geometry, properties);
+        return MessageFormat.format("Feature'{'type=''{0}'', id=''{1}'', geometry={2}, properties={3}{4}'}'",
+                type, id, geometry, properties, bbox == null ? "" : ", bbox=" + bbox);
     }
 
     /**
@@ -284,7 +336,8 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
         return type.equals(feature.type)
                 && Objects.equals(id, feature.id)
                 && Objects.equals(geometry, feature.geometry)
-                && properties.equals(feature.properties);
+                && properties.equals(feature.properties)
+                && Objects.equals(bbox, feature.bbox);
     }
 
     /**
@@ -300,6 +353,7 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
         int result = type.hashCode();
         result = 31 * result + Objects.hashCode(id);
         result = 31 * result + Objects.hashCode(geometry);
-        return 31 * result + properties.hashCode();
+        result = 31 * result + properties.hashCode();
+        return bbox == null ? result : 31 * result + bbox.hashCode();
     }
 }

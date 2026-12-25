@@ -24,6 +24,7 @@ import com.github.nramc.geojson.validator.GeoJsonValidationException;
 import com.github.nramc.geojson.validator.ValidationError;
 import com.github.nramc.geojson.validator.ValidationResult;
 import com.github.nramc.geojson.validator.ValidationUtils;
+import java.io.Serial;
 import java.text.MessageFormat;
 import java.util.Collections;
 import java.util.HashSet;
@@ -62,6 +63,9 @@ import org.apache.commons.lang3.StringUtils;
  * @see PolygonCoordinates
  */
 public final class MultiPolygon extends Geometry {
+    @Serial
+    private static final long serialVersionUID = -1241618189147314539L;
+
     private final List<PolygonCoordinates> coordinates;
 
     /**
@@ -84,9 +88,23 @@ public final class MultiPolygon extends Geometry {
      * @param type        The GeoJSON type, which should be "MultiPolygon" for valid MultiPolygon objects.
      * @param coordinates The list of {@link PolygonCoordinates} objects representing the individual polygons.
      */
-    @JsonCreator
     public MultiPolygon(@JsonProperty("type") String type, @JsonProperty("coordinates") List<PolygonCoordinates> coordinates) {
-        super(type);
+        this(type, coordinates, null);
+    }
+
+    /**
+     * Constructs a MultiPolygon with the given coordinates and optional bounding box.
+     *
+     * @param type the GeoJSON type literal
+     * @param coordinates the polygon coordinate sets
+     * @param bbox the optional RFC 7946 bounding box
+     */
+    @JsonCreator
+    public MultiPolygon(
+            @JsonProperty("type") String type,
+            @JsonProperty("coordinates") List<PolygonCoordinates> coordinates,
+            @JsonProperty("bbox") BoundingBox bbox) {
+        super(type, bbox);
         this.coordinates = CollectionUtils.isNotEmpty(coordinates) ? Collections.unmodifiableList(coordinates) : null;
     }
 
@@ -126,6 +144,17 @@ public final class MultiPolygon extends Geometry {
     }
 
     /**
+     * Creates a validated MultiPolygon with an optional RFC 7946 bounding box.
+     *
+     * @param coordinates the polygon coordinates
+     * @param bbox the optional 2D or 3D bounding box
+     * @return a validated MultiPolygon
+     */
+    public static MultiPolygon of(List<PolygonCoordinates> coordinates, BoundingBox bbox) {
+        return ValidationUtils.validateAndThrowErrorIfInvalid(new MultiPolygon(MULTI_POLYGON, coordinates, bbox));
+    }
+
+    /**
      * Validates the {@link MultiPolygon} object to ensure it adheres to the GeoJSON specification.
      *
      * <p>The validation checks include:
@@ -152,6 +181,7 @@ public final class MultiPolygon extends Geometry {
                 .filter(ValidationResult::hasErrors)
                 .map(ValidationResult::getErrors)
                 .forEach(errors::addAll);
+        addBboxValidationErrors(errors);
 
         return new ValidationResult(errors);
     }
@@ -175,6 +205,15 @@ public final class MultiPolygon extends Geometry {
         return coordinates;
     }
 
+    @Override
+    int getCoordinateDimension() {
+        return coordinateDimensionOf(CollectionUtils.emptyIfNull(coordinates).stream()
+                .filter(Objects::nonNull)
+                .flatMap(polygon -> polygon.getCoordinates().stream())
+                .filter(Objects::nonNull)
+                .flatMap(List::stream));
+    }
+
     /**
      * Returns a string representation of the MultiPolygon object.
      * The string is formatted as "MultiPolygon{type='typeValue', coordinates=coordinatesValue}"
@@ -185,7 +224,7 @@ public final class MultiPolygon extends Geometry {
      */
     @Override
     public String toString() {
-        return MessageFormat.format("MultiPolygon'{'type=''{0}'', coordinates={1}'}'", type, coordinates);
+        return MessageFormat.format("MultiPolygon'{'type=''{0}'', coordinates={1}{2}'}'", type, coordinates, bbox == null ? "" : ", bbox=" + bbox);
     }
 
     /**
@@ -206,7 +245,7 @@ public final class MultiPolygon extends Geometry {
             return false;
         }
 
-        return type.equals(that.type) && coordinates.equals(that.coordinates);
+        return type.equals(that.type) && Objects.equals(coordinates, that.coordinates) && Objects.equals(bbox, that.bbox);
     }
 
     /**
@@ -220,6 +259,7 @@ public final class MultiPolygon extends Geometry {
     @Override
     public int hashCode() {
         int result = type.hashCode();
-        return 31 * result + coordinates.hashCode();
+        result = 31 * result + coordinates.hashCode();
+        return bbox == null ? result : 31 * result + bbox.hashCode();
     }
 }

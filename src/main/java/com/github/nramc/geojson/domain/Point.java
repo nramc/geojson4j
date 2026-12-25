@@ -24,6 +24,7 @@ import com.github.nramc.geojson.validator.GeoJsonValidationException;
 import com.github.nramc.geojson.validator.ValidationError;
 import com.github.nramc.geojson.validator.ValidationResult;
 import com.github.nramc.geojson.validator.ValidationUtils;
+import java.io.Serial;
 import java.text.MessageFormat;
 import java.util.HashSet;
 import java.util.Objects;
@@ -56,6 +57,9 @@ import org.apache.commons.lang3.StringUtils;
  * @see Geometry
  */
 public final class Point extends Geometry {
+    @Serial
+    private static final long serialVersionUID = -1358332841840790954L;
+
     private final Position coordinates;
 
     /**
@@ -85,9 +89,23 @@ public final class Point extends Geometry {
      * @param type        The type of the GeoJSON object, which must be "Point".
      * @param coordinates The {@link Position} representing the coordinates of the point.
      */
-    @JsonCreator
     public Point(@JsonProperty("type") String type, @JsonProperty("coordinates") Position coordinates) {
-        super(type);
+        this(type, coordinates, null);
+    }
+
+    /**
+     * Constructs a Point with the given coordinates and optional bounding box.
+     *
+     * @param type the GeoJSON type literal
+     * @param coordinates the point position
+     * @param bbox the optional RFC 7946 bounding box
+     */
+    @JsonCreator
+    public Point(
+            @JsonProperty("type") String type,
+            @JsonProperty("coordinates") Position coordinates,
+            @JsonProperty("bbox") BoundingBox bbox) {
+        super(type, bbox);
         this.coordinates = coordinates;
     }
 
@@ -100,6 +118,17 @@ public final class Point extends Geometry {
      */
     public static Point of(Position coordinates) {
         return ValidationUtils.validateAndThrowErrorIfInvalid(new Point(POINT, coordinates));
+    }
+
+    /**
+     * Creates a validated Point with an optional RFC 7946 bounding box.
+     *
+     * @param coordinates the position representing the point
+     * @param bbox the optional 2D or 3D bounding box
+     * @return a validated Point
+     */
+    public static Point of(Position coordinates, BoundingBox bbox) {
+        return ValidationUtils.validateAndThrowErrorIfInvalid(new Point(POINT, coordinates, bbox));
     }
 
     /**
@@ -146,6 +175,7 @@ public final class Point extends Geometry {
                 errors.addAll(coordinateValidationResult.getErrors());
             }
         }
+        addBboxValidationErrors(errors);
 
         return new ValidationResult(errors);
     }
@@ -169,6 +199,11 @@ public final class Point extends Geometry {
         return coordinates;
     }
 
+    @Override
+    int getCoordinateDimension() {
+        return coordinates == null || coordinates.getCoordinates() == null ? 0 : coordinates.getCoordinates().length;
+    }
+
     /**
      * Returns a string representation of the {@link Point} object.
      * <pre>
@@ -179,7 +214,7 @@ public final class Point extends Geometry {
      */
     @Override
     public String toString() {
-        return MessageFormat.format("Point'{'type=''{0}'', coordinates={1}'}'", type, coordinates);
+        return MessageFormat.format("Point'{'type=''{0}'', coordinates={1}{2}'}'", type, coordinates, bbox == null ? "" : ", bbox=" + bbox);
     }
 
     /**
@@ -197,7 +232,7 @@ public final class Point extends Geometry {
             return false;
         }
 
-        return Objects.equals(type, point.type) && Objects.equals(coordinates, point.coordinates);
+        return Objects.equals(type, point.type) && Objects.equals(coordinates, point.coordinates) && Objects.equals(bbox, point.bbox);
     }
 
     /**
@@ -208,6 +243,7 @@ public final class Point extends Geometry {
     @Override
     public int hashCode() {
         int result = Objects.hashCode(type);
-        return 31 * result + Objects.hashCode(coordinates);
+        result = 31 * result + Objects.hashCode(coordinates);
+        return bbox == null ? result : 31 * result + bbox.hashCode();
     }
 }

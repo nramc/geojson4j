@@ -27,6 +27,7 @@ import static com.github.nramc.geojson.constant.GeoJsonType.POLYGON;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.github.nramc.geojson.validator.Validatable;
+import java.io.Serial;
 
 /**
  * The {@code Geometry} class is an abstract base class representing different geometric shapes that
@@ -83,7 +84,12 @@ import com.github.nramc.geojson.validator.Validatable;
 public abstract sealed class Geometry extends GeoJson implements Validatable permits
         Point, MultiPoint, LineString, MultiLineString, Polygon, MultiPolygon, GeometryCollection {
 
-    /** Default constructor for deserialization compatibility. */
+    @Serial
+    private static final long serialVersionUID = 5056424265411388754L;
+
+    /**
+     * Default constructor for deserialization compatibility.
+     */
     protected Geometry() {
         super();
     }
@@ -95,5 +101,15 @@ public abstract sealed class Geometry extends GeoJson implements Validatable per
      */
     protected Geometry(String type) {
         super(type);
+    }
+
+    /**
+     * Constructs a Geometry with the given type and optional bounding box.
+     *
+     * @param type the GeoJSON type literal
+     * @param bbox the RFC 7946 bounding box, if provided
+     */
+    protected Geometry(String type, BoundingBox bbox) {
+        super(type, bbox);
     }
 }

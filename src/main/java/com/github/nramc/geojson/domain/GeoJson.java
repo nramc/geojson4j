@@ -17,11 +17,20 @@
 package com.github.nramc.geojson.domain;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.github.nramc.geojson.constant.GeoJsonType;
 import com.github.nramc.geojson.validator.Validatable;
+import com.github.nramc.geojson.validator.ValidationError;
+import com.github.nramc.geojson.validator.ValidationResult;
+import java.io.Serial;
 import java.io.Serializable;
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Abstract base class for all GeoJSON objects, such as Features, Feature Collections,
@@ -49,7 +58,11 @@ import java.io.Serializable;
 })
 public abstract sealed class GeoJson implements Serializable, Validatable permits Feature, FeatureCollection, Geometry {
 
+    @Serial
+    private static final long serialVersionUID = 5267810340814157512L;
+
     protected final String type;
+    protected final BoundingBox bbox;
 
     /** Default constructor; initialises the type to {@code Point} for deserialization compatibility. */
     protected GeoJson() {
@@ -62,7 +75,18 @@ public abstract sealed class GeoJson implements Serializable, Validatable permit
      * @param type the GeoJSON type literal (e.g. {@code "Feature"}, {@code "Point"})
      */
     protected GeoJson(String type) {
+        this(type, null);
+    }
+
+    /**
+     * Constructs a GeoJSON object with an optional bounding box.
+     *
+     * @param type the GeoJSON type literal
+     * @param bbox the RFC 7946 bounding box, if provided
+     */
+    protected GeoJson(String type, BoundingBox bbox) {
         this.type = type;
+        this.bbox = bbox;
     }
 
     /**
@@ -79,4 +103,61 @@ public abstract sealed class GeoJson implements Serializable, Validatable permit
     @JsonIgnore
     protected abstract String getType();
 
+    abstract int getCoordinateDimension();
+
+    /**
+     * Gets the optional RFC 7946 bounding box.
+     *
+     * @return the bounding box, or null when absent
+     */
+    @JsonProperty("bbox")
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public BoundingBox getBbox() {
+        return bbox;
+    }
+
+    /**
+     * Adds validation errors from the optional bounding box on this object.
+     *
+     * @param errors the validation error set to update
+     */
+    protected final void addBboxValidationErrors(Set<ValidationError> errors) {
+        if (bbox == null) {
+            return;
+        }
+        ValidationResult result = bbox.validate();
+        if (result.hasErrors()) {
+            errors.addAll(result.getErrors());
+            return;
+        }
+        int coordinateDimension = getCoordinateDimension();
+        if (coordinateDimension != 0 && coordinateDimension != bbox.getCoordinates().size() / 2) {
+            errors.add(ValidationError.of("bbox", "bbox dimensionality must match the contained coordinates", "bbox.invalid.dimension"));
+        }
+    }
+
+    static int coordinateDimensionOf(Stream<Position> positions) {
+        Set<Integer> dimensions = new HashSet<>();
+        positions.filter(Objects::nonNull)
+                .map(Position::getCoordinates)
+                .filter(Objects::nonNull)
+                .map(coordinates -> coordinates.length)
+                .forEach(dimensions::add);
+        if (dimensions.size() == 1) {
+            return dimensions.iterator().next();
+        }
+        return dimensions.isEmpty() ? 0 : -1;
+    }
+
+    static int combinedCoordinateDimensionOf(Stream<? extends GeoJson> objects) {
+        Set<Integer> dimensions = new HashSet<>();
+        objects.filter(Objects::nonNull)
+                .map(GeoJson::getCoordinateDimension)
+                .filter(dimension -> dimension != 0)
+                .forEach(dimensions::add);
+        if (dimensions.size() == 1) {
+            return dimensions.iterator().next();
+        }
+        return dimensions.isEmpty() ? 0 : -1;
+    }
 }
