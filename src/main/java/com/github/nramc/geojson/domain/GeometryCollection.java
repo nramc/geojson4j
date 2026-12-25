@@ -40,7 +40,8 @@ import org.apache.commons.lang3.StringUtils;
  * Represents a GeoJSON GeometryCollection, which is a collection of multiple {@link Geometry} objects.
  *
  * <p>A GeometryCollection is used in GeoJSON to group different geometry types, such as points, lines, and polygons.
- * Each geometry in the collection must be a valid GeoJSON geometry, and nested GeometryCollections are not allowed.
+ * Each geometry in the collection must be a valid GeoJSON geometry. This library intentionally rejects nested
+ * GeometryCollections as a stricter validation policy.
  * </p>
  *
  * <p>This class supports validation through the {@link Validatable} interface to ensure GeoJSON compliance.
@@ -87,7 +88,7 @@ public final class GeometryCollection extends Geometry {
      *
      * @param type       The type of the geometry collection, which must be "GeometryCollection".
      * @param geometries A list of {@link Geometry} objects to include in the collection. Must not contain null values
-     *                   or nested GeometryCollections.
+     *                   or nested GeometryCollections, which this library rejects as a stricter policy.
      */
     public GeometryCollection(@JsonProperty("type") String type, @JsonProperty("geometries") List<Geometry> geometries) {
         this(type, geometries, null);
@@ -117,7 +118,7 @@ public final class GeometryCollection extends Geometry {
      * </p>
      *
      * @param geometries A list of {@link Geometry} objects to include in the GeometryCollection. Must not contain
-     *                   nested GeometryCollections or be empty.
+     *                   nested GeometryCollections or be empty; nested collections are rejected as a stricter policy.
      * @return A validated {@link GeometryCollection} object.
      * @throws GeoJsonValidationException if the constructed GeometryCollection is invalid.
      */
@@ -183,7 +184,7 @@ public final class GeometryCollection extends Geometry {
      * <p>Validation checks include:
      * <ul>
      *     <li>Type must be "GeometryCollection".</li>
-     *     <li>The list of geometries must not contain nested GeometryCollections.</li>
+     *     <li>The list must not contain nested GeometryCollections (a stricter library policy).</li>
      *     <li>All geometries must be valid GeoJSON geometries.</li>
      * </ul>
      * </p>
