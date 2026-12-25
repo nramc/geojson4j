@@ -147,6 +147,181 @@ class BoundingBoxTest {
     }
 
     @Test
+    void calculateBoundingBox_shouldTraverseAllGeoJsonTypes() {
+        Position southWest = Position.of(1.0, 2.0);
+        Position northEast = Position.of(4.0, 6.0);
+        List<Position> line = List.of(southWest, northEast);
+        PolygonCoordinates polygonCoordinates = PolygonCoordinates.of(List.of(
+                southWest,
+                Position.of(4.0, 2.0),
+                northEast,
+                Position.of(1.0, 6.0),
+                southWest));
+        Feature feature = Feature.of("id", LineString.of(line), Map.of());
+        List<GeoJson> objects = List.of(
+                Point.of(southWest),
+                MultiPoint.of(line),
+                LineString.of(line),
+                MultiLineString.of(List.of(line)),
+                Polygon.of(polygonCoordinates),
+                MultiPolygon.of(List.of(polygonCoordinates)),
+                GeometryCollection.of(Point.of(southWest), LineString.of(line)),
+                feature,
+                FeatureCollection.of(feature));
+
+        assertThat(objects.getFirst().calculateBoundingBox().orElseThrow().getCoordinates())
+                .containsExactly(1.0, 2.0, 1.0, 2.0);
+        objects.subList(1, objects.size()).forEach(object ->
+                assertThat(object.calculateBoundingBox().orElseThrow().getCoordinates())
+                        .containsExactly(1.0, 2.0, 4.0, 6.0));
+    }
+
+    @Test
+    void calculateBoundingBox_shouldReturnThreeDimensionalBoundsAndLeaveSuppliedBboxUnchanged() {
+        BoundingBox suppliedBbox = BoundingBox.of(List.of(0.0, 0.0, 0.0, 10.0, 10.0, 10.0));
+        MultiPoint points = MultiPoint.of(List.of(
+                Position.of(179.0, -5.0, 10.0),
+                Position.of(-179.0, 8.0, -2.0)), suppliedBbox);
+
+        assertThat(points.calculateBoundingBox().orElseThrow().getCoordinates())
+                .containsExactly(179.0, -5.0, -2.0, -179.0, 8.0, 10.0);
+        assertThat(points.getBbox()).isSameAs(suppliedBbox);
+    }
+
+    @Test
+    void calculateBoundingBox_shouldNotPopulateBboxOrSerializeIt() {
+        Point point = Point.of(10.0, 20.0);
+
+        assertThat(point.calculateBoundingBox()).isPresent();
+        assertThat(point.getBbox()).isNull();
+        assertThat(JSON_MAPPER.readTree(JSON_MAPPER.writeValueAsString(point)).has("bbox")).isFalse();
+    }
+
+    @Test
+    void calculateBoundingBox_shouldResolveEqualLongitudeGapsDeterministically() {
+        MultiPoint points = MultiPoint.of(Position.of(0.0, 0.0), Position.of(180.0, 1.0));
+
+        assertThat(points.calculateBoundingBox().orElseThrow().getCoordinates())
+                .containsExactly(0.0, 0.0, -180.0, 1.0);
+    }
+
+    @Test
+    void calculateBoundingBox_shouldReturnEmptyWhenThereAreNoPositions() {
+        List<GeoJson> objects = List.of(
+                new Point(),
+                Feature.of("unlocated", null, Map.of()),
+                FeatureCollection.of(Feature.of("unlocated", null, Map.of())),
+                GeometryCollection.of(List.of()));
+
+        objects.forEach(object -> assertThat(object.calculateBoundingBox()).isEmpty());
+    }
+
+    @Test
+    void calculateBoundingBox_shouldReturnEmptyForMissingCoordinateContainers() {
+        List<GeoJson> objects = List.of(
+                new MultiPoint("MultiPoint", null),
+                new LineString("LineString", null),
+                new MultiLineString("MultiLineString", null),
+                new Polygon("Polygon", null),
+                new MultiPolygon("MultiPolygon", null),
+                new FeatureCollection("FeatureCollection", null));
+
+        objects.forEach(object -> assertThat(object.calculateBoundingBox()).isEmpty());
+    }
+
+    @Test
+    void calculateBoundingBox_shouldIncludePolygonHoleCoordinates() {
+        List<Position> exterior = List.of(
+                Position.of(0.0, 0.0, 0.0),
+                Position.of(4.0, 0.0, 0.0),
+                Position.of(4.0, 4.0, 0.0),
+                Position.of(0.0, 4.0, 0.0),
+                Position.of(0.0, 0.0, 0.0));
+        List<Position> hole = List.of(
+                Position.of(1.0, 1.0, 10.0),
+                Position.of(2.0, 1.0, 10.0),
+                Position.of(2.0, 2.0, 10.0),
+                Position.of(1.0, 2.0, 10.0),
+                Position.of(1.0, 1.0, 10.0));
+        Polygon polygon = Polygon.of(PolygonCoordinates.of(exterior, List.of(hole)));
+
+        assertThat(polygon.calculateBoundingBox().orElseThrow().getCoordinates())
+                .containsExactly(0.0, 0.0, 0.0, 4.0, 4.0, 10.0);
+    }
+
+    @Test
+    void calculateBoundingBox_shouldRejectMixedDimensions() {
+        FeatureCollection collection = FeatureCollection.of(
+                Feature.of("2d", Point.of(1.0, 2.0), Map.of()),
+                Feature.of("3d", Point.of(3.0, 4.0, 5.0), Map.of()));
+
+        assertThatThrownBy(collection::calculateBoundingBox)
+                .isInstanceOfSatisfying(GeoJsonValidationException.class, exception ->
+                        assertThat(exception.getErrors())
+                                .extracting(ValidationError::getKey)
+                                .contains("bbox.invalid.dimension"));
+    }
+
+    @Test
+    void calculateBoundingBox_shouldRejectNonFiniteHeight() {
+        Point point = Point.of(Position.of(1.0, 2.0, Double.NaN));
+
+        assertThatThrownBy(point::calculateBoundingBox)
+                .isInstanceOfSatisfying(GeoJsonValidationException.class, exception ->
+                        assertThat(exception.getErrors())
+                                .extracting(ValidationError::getKey)
+                                .contains("coordinates.invalid.value"));
+    }
+
+    @Test
+    void calculateBoundingBox_shouldRejectNullCollectionMembers() {
+        FeatureCollection collection = new FeatureCollection(
+                "FeatureCollection",
+                Arrays.asList(Feature.of("located", Point.of(1.0, 2.0), Map.of()), null));
+        MultiLineString nullLine = new MultiLineString("MultiLineString", Arrays.asList((List<Position>) null));
+        MultiPolygon nullPolygon = new MultiPolygon("MultiPolygon", Arrays.asList((PolygonCoordinates) null));
+
+        assertThatThrownBy(collection::calculateBoundingBox)
+                .isInstanceOfSatisfying(GeoJsonValidationException.class, exception ->
+                        assertThat(exception.getErrors())
+                                .extracting(ValidationError::getKey)
+                                .contains("geojson.member.invalid.null"));
+        assertThatThrownBy(nullLine::calculateBoundingBox)
+                .isInstanceOfSatisfying(GeoJsonValidationException.class, exception ->
+                        assertThat(exception.getErrors())
+                                .extracting(ValidationError::getKey)
+                                .contains("geojson.member.invalid.null"));
+        assertThatThrownBy(nullPolygon::calculateBoundingBox)
+                .isInstanceOfSatisfying(GeoJsonValidationException.class, exception ->
+                        assertThat(exception.getErrors())
+                                .extracting(ValidationError::getKey)
+                                .contains("geojson.member.invalid.null"));
+    }
+
+    @Test
+    void calculateBoundingBox_shouldRejectNullPositionsAndInvalidCoordinateDimensions() {
+        MultiPoint nullPosition = new MultiPoint("MultiPoint", Arrays.asList(Position.of(1.0, 2.0), null));
+        Point missingCoordinates = new Point("Point", new Position(null));
+        Point invalidPosition = new Point("Point", new Position(new double[]{1.0}));
+
+        assertThatThrownBy(nullPosition::calculateBoundingBox)
+                .isInstanceOfSatisfying(GeoJsonValidationException.class, exception ->
+                        assertThat(exception.getErrors())
+                                .extracting(ValidationError::getKey)
+                                .contains("coordinates.invalid.empty"));
+        assertThatThrownBy(missingCoordinates::calculateBoundingBox)
+                .isInstanceOfSatisfying(GeoJsonValidationException.class, exception ->
+                        assertThat(exception.getErrors())
+                                .extracting(ValidationError::getKey)
+                                .contains("coordinates.invalid.empty"));
+        assertThatThrownBy(invalidPosition::calculateBoundingBox)
+                .isInstanceOfSatisfying(GeoJsonValidationException.class, exception ->
+                        assertThat(exception.getErrors())
+                                .extracting(ValidationError::getKey)
+                                .contains("coordinates.length.invalid"));
+    }
+
+    @Test
     void validation_shouldRejectUnsupportedBboxLengthAndValues() {
         Point invalidLength = new Point(POINT, Position.of(0.0, 0.0), new BoundingBox(List.of(0.0, 1.0, 2.0)));
         Point invalidValue = new Point(POINT, Position.of(0.0, 0.0), new BoundingBox(Arrays.asList(0.0, null, 2.0, 3.0)));
