@@ -29,6 +29,7 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.util.HashSet;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -114,6 +115,20 @@ public abstract sealed class GeoJson implements Serializable, Validatable permit
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public BoundingBox getBbox() {
         return bbox;
+    }
+
+    /**
+     * Calculates a bounding box from this object's coordinates and those of its contained objects.
+     *
+     * <p>The calculation is opt-in and does not change or use the bbox supplied to this object.
+     * An empty result is returned when no positions are present. Coordinate dimensions must be
+     * consistent throughout the object.</p>
+     *
+     * @return the calculated bounding box, or an empty result when there are no positions
+     * @throws com.github.nramc.geojson.validator.GeoJsonValidationException if coordinates are invalid or mix 2D and 3D positions
+     */
+    public Optional<BoundingBox> calculateBoundingBox() {
+        return BoundingBoxCalculator.calculate(this);
     }
 
     /**

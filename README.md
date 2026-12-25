@@ -68,7 +68,10 @@ does not round or reduce coordinate precision; callers control the precision of 
   restriction, not a requirement imposed by RFC 7946.
 - A supplied `bbox` is preserved as a `BoundingBox`. It must contain four 2D or six 3D values and
   match the coordinate dimensionality when that can be determined. The library does not calculate
-  a bbox automatically. For a 2D bbox the order is `[west, south, east, north]`; for a 3D bbox it is
+  a bbox automatically. To calculate one explicitly, call `geoJson.calculateBoundingBox()`; it
+  returns an `Optional<BoundingBox>` and does not change the supplied bbox. An empty result means
+  the object contains no positions. For a 2D bbox the order is
+  `[west, south, east, north]`; for a 3D bbox it is
   `[west, south, minHeight, east, north, maxHeight]`. East may be less than west for a box crossing
   the antimeridian.
 
@@ -213,12 +216,14 @@ Stable validation error keys you can rely on in code:
 | `coordinates.exterior.ring.empty`    | polygon exterior ring is empty                             |
 | `coordinates.invalid.empty`          | required coordinates are null or empty                    |
 | `coordinates.invalid.min.length`     | geometry has too few positions                             |
+| `coordinates.invalid.value`          | a coordinate value is not finite for bbox calculation     |
 | `coordinates.latitude.invalid`       | latitude is outside `[-90, 90]`                            |
 | `coordinates.length.invalid`         | position does not contain two or three ordinates           |
 | `coordinates.longitude.invalid`      | longitude is outside `[-180, 180]`                         |
 | `coordinates.ring.circle.invalid`    | polygon ring is not closed (first ≠ last)                  |
 | `coordinates.ring.length.invalid`    | polygon ring contains fewer than four positions            |
 | `geometries.invalid.nested.geometry` | `GeometryCollection` contains a nested collection          |
+| `geojson.member.invalid.null`        | a geometry or feature collection contains a null member   |
 | `id.invalid`                         | Feature id is not a string or number                       |
 | `type.invalid`                       | `type` field is missing or does not match the object type  |
 
