@@ -35,7 +35,7 @@ import org.apache.commons.lang3.StringUtils;
  * Represents a GeoJSON Point geometry.
  *
  * <p>A GeoJSON Point is defined by a single {@link Position} which includes the coordinates
- * (longitude, latitude, and optional altitude) of the point. This class provides methods
+ * (longitude, latitude, and optional height) of the point. This class provides methods
  * to create and validate Point objects in compliance with the GeoJSON specification.
  * </p>
  *
@@ -144,11 +144,11 @@ public final class Point extends Geometry {
     }
 
     /**
-     * Creates a new {@code Point} instance from longitude, latitude, and altitude values, performing validation.
+     * Creates a new {@code Point} instance from longitude, latitude, and height values, performing validation.
      *
      * @param longitude The longitude of the point.
      * @param latitude  The latitude of the point.
-     * @param altitude  The altitude of the point.
+     * @param altitude  The height in meters above or below the WGS 84 reference ellipsoid.
      * @return A validated {@code Point} object.
      * @throws GeoJsonValidationException if the provided values are invalid.
      */
@@ -207,7 +207,7 @@ public final class Point extends Geometry {
     /**
      * Returns a string representation of the {@link Point} object.
      * <pre>
-     * Point{type='Point', coordinates=[longitude, latitude, altitude(optional)]}
+     * Point{type='Point', coordinates=[longitude, latitude, height(optional)]}
      * </pre>
      *
      * @return A formatted string with the type and coordinates of the point.

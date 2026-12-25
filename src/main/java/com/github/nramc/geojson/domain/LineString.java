@@ -44,6 +44,9 @@ import org.apache.commons.lang3.StringUtils;
  * contains at least two positions. It provides methods to access the coordinates and validate
  * the integrity of the LineString.</p>
  *
+ * <p>As defined by RFC 7946, each segment is a straight Cartesian line between positions, not a
+ * geodesic. Coordinate precision is controlled by the caller; this class does not round values.</p>
+ *
  * <p>Example usage:
  * <pre>{@code
  *   List<Position> positions = List.of(Position.of(100.0, 0.0), Position.of(101.0, 1.0));

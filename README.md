@@ -2,7 +2,7 @@
 
 # geojson4j
 
-**A lightweight, RFC 7946-compliant GeoJSON library for Java**
+**A lightweight GeoJSON library for Java**
 
 [![CI](https://img.shields.io/github/actions/workflow/status/nramc/geojson4j/ci-workflow.yml?branch=main&style=flat&label=CI&logo=github)](https://github.com/nramc/geojson4j/actions/workflows/ci-workflow.yml)
 [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=nramc_geojson4j&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=nramc_geojson4j)
@@ -25,7 +25,7 @@ serialize all standard GeoJSON types using a fluent, type-safe API built on top 
 
 ### Why geojson4j?
 
-- ✅ **RFC 7946 compliant** — full specification coverage
+- ✅ **RFC 7946-based** — standard GeoJSON types with documented validation policies
 - 🔒 **Immutable domain objects** — thread-safe by design
 - ⚡ **Eager validation** — factory methods throw on invalid data; constructors stay deserialization-friendly
 - 🔌 **Jackson-native** — drop-in serialization/deserialization with `@JsonCreator` / `@JsonSubTypes` polymorphism
@@ -46,6 +46,39 @@ serialize all standard GeoJSON types using a fluent, type-safe API built on top 
 | `GeometryCollection` | `GeometryCollection` | §3.1.8           |
 | `Feature`            | `Feature`            | §3.2             |
 | `FeatureCollection`  | `FeatureCollection`  | §3.3             |
+
+---
+
+## RFC 7946 Behavior and Library Policies
+
+### Coordinates and precision
+
+A position is ordered with longitude (x/easting) first and latitude (y/northing) second:
+`[longitude, latitude, height]`. The third ordinate is height in meters above or below the WGS 84
+reference ellipsoid. The library validates longitude in `[-180, 180]` and latitude in `[-90, 90]`;
+it does not range-check height.
+
+`LineString` segments are straight Cartesian segments between positions, not geodesics. The library
+does not round or reduce coordinate precision; callers control the precision of the values they pass.
+
+### Validation policies
+
+- Empty coordinate arrays are rejected by validation and eager factory methods.
+- `GeometryCollection` rejects nested `GeometryCollection` objects. This is an intentional library
+  restriction, not a requirement imposed by RFC 7946.
+- A supplied `bbox` is preserved as a `BoundingBox`. It must contain four 2D or six 3D values and
+  match the coordinate dimensionality when that can be determined. The library does not calculate
+  a bbox automatically. For a 2D bbox the order is `[west, south, east, north]`; for a 3D bbox it is
+  `[west, south, minHeight, east, north, maxHeight]`. East may be less than west for a box crossing
+  the antimeridian.
+
+### Feature members and foreign members
+
+- A missing or `null` `geometry` is represented as `null` and serializes as `"geometry": null`.
+- Missing or `null` `properties` are normalized to an empty map and serialize as `"properties": {}`.
+- A missing `id` is represented as `null`; Jackson serializes it as `"id": null`.
+- Foreign members are not stored by the domain model and cannot be preserved in a read/write
+  round-trip. Whether Jackson accepts unrecognized input members depends on the mapper configuration.
 
 ---
 
@@ -84,7 +117,7 @@ invalid.
 // Point — longitude, latitude
 Point point = Point.of(102.0, 0.5);
 
-// Point with altitude
+// Point with height in meters relative to the WGS 84 reference ellipsoid
 Point point3d = Point.of(102.0, 0.5, 256.0);
 
 // LineString — varargs of Position
@@ -171,15 +204,23 @@ if (result.hasErrors()) {
 
 Stable validation error keys you can rely on in code:
 
-| Key                                     | Meaning                                       |
-|-----------------------------------------|-----------------------------------------------|
-| `type.invalid`                          | `type` field is missing or wrong              |
-| `coordinates.invalid.empty`             | `coordinates` is null or empty                |
-| `coordinates.latitude.invalid`          | latitude is out of the valid range            |
-| `coordinates.longitude.invalid`         | longitude is out of the valid range           |
-| `coordinates.invalid.minimum.positions` | not enough positions (e.g., polygon ring < 4) |
-| `coordinates.invalid.ring.closed`       | polygon ring is not closed (first ≠ last)     |
-| `geometries.invalid.nested.geometry`    | `GeometryCollection` contains another one     |
+| Key                                  | Meaning                                                   |
+|--------------------------------------|-----------------------------------------------------------|
+| `bbox.invalid.dimension`             | bbox dimensionality does not match the contained geometry |
+| `bbox.invalid.length`                | bbox does not contain four 2D or six 3D values            |
+| `bbox.invalid.order`                 | minimum latitude or height exceeds its maximum            |
+| `bbox.invalid.value`                 | bbox contains a non-finite or null value                   |
+| `coordinates.exterior.ring.empty`    | polygon exterior ring is empty                             |
+| `coordinates.invalid.empty`          | required coordinates are null or empty                    |
+| `coordinates.invalid.min.length`     | geometry has too few positions                             |
+| `coordinates.latitude.invalid`       | latitude is outside `[-90, 90]`                            |
+| `coordinates.length.invalid`         | position does not contain two or three ordinates           |
+| `coordinates.longitude.invalid`      | longitude is outside `[-180, 180]`                         |
+| `coordinates.ring.circle.invalid`    | polygon ring is not closed (first ≠ last)                  |
+| `coordinates.ring.length.invalid`    | polygon ring contains fewer than four positions            |
+| `geometries.invalid.nested.geometry` | `GeometryCollection` contains a nested collection          |
+| `id.invalid`                         | Feature id is not a string or number                       |
+| `type.invalid`                       | `type` field is missing or does not match the object type  |
 
 #### Fail-fast with factory methods
 
@@ -218,7 +259,8 @@ GeoJson (sealed)
 |------------------------------|--------------------------------------------------------------|
 | `GeoJson`                    | Sealed root; Jackson polymorphism resolved via `type`        |
 | `Geometry`                   | Sealed base for all geometry types                           |
-| `Position`                   | Longitude / latitude / optional altitude coordinate tuple    |
+| `Position`                   | Longitude / latitude / optional WGS 84 ellipsoidal height    |
+| `BoundingBox`                | Optional 2D or 3D RFC 7946 bounding box                      |
 | `PolygonCoordinates`         | Enforces ring rules (≥ 4 positions, closed)                  |
 | `Validatable`                | Interface providing `validate()`, `isValid()`, `hasErrors()` |
 | `ValidationResult`           | Holds a set of `ValidationError` instances                   |

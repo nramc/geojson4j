@@ -32,16 +32,15 @@ import java.util.Set;
 /**
  * Represents a GeoJSON Point, defined by a single geographical position.
  *
- * <p>A Point in GeoJSON consists of a single coordinate pair (latitude, longitude)
- * and optionally an altitude. This class provides methods to access these
- * coordinates and ensures they adhere to the valid ranges defined in the GeoJSON
- * specification (RFC 7946).
+ * <p>A GeoJSON position is ordered as longitude (x/easting), latitude (y/northing), and an
+ * optional third ordinate for height. This class provides methods to access the coordinates and
+ * validates longitude and latitude against the ranges used by RFC 7946.
  * </p>
  *
  * <ol>
  *     <li>The longitude of the point, ranging from -180 to 180 degrees.</li>
  *     <li>The latitude of the point, ranging from -90 to 90 degrees.</li>
- *     <li>The altitude of the point, there is no strict range validation, but usually ranging from -11000 to 11000 meters.</li>
+ *     <li>Optional height in meters above or below the WGS 84 reference ellipsoid; height is not range-validated.</li>
  * </ol>
  *
  * <p>Example usage:
@@ -75,14 +74,14 @@ public class Position implements Validatable, Serializable {
      *     <li>{@link Position#isValid()} to check whether GeoJson valid or not.</li>
      * </ol>
      *
-     * @param coordinates [longitude, latitude, altitude]
+     * @param coordinates [longitude, latitude, optional height in meters]
      */
     public Position(double[] coordinates) {
         this.coordinates = coordinates;
     }
 
     /**
-     * Creates a Position from a JSON coordinate array, ignoring ordinates after altitude.
+     * Creates a Position from a JSON coordinate array, ignoring ordinates after height.
      *
      * @param coordinates the JSON coordinate array
      * @return a Position containing at most the first three ordinates
@@ -93,10 +92,9 @@ public class Position implements Validatable, Serializable {
     }
 
     /**
-     * Validate the given latitude, longitude and optional altitude, Constructs a Point only when given coordinates valid.
-     * Otherwise, throws {@link GeoJsonValidationException} with validation errors.
+     * Creates and validates a position from longitude, latitude, and optional height.
      *
-     * @param coordinates [longitude, latitude, altitude]
+     * @param coordinates [longitude, latitude, optional height in meters]
      * @throws GeoJsonValidationException with validation errors
      */
     public static Position of(double[] coordinates) {
@@ -104,8 +102,7 @@ public class Position implements Validatable, Serializable {
     }
 
     /**
-     * Validate the given latitude and longitude, Constructs a Point only when given coordinates valid.
-     * Otherwise, throws {@link GeoJsonValidationException} with validation errors.
+     * Creates and validates a position from longitude and latitude.
      *
      * @param longitude The longitude of the point
      * @param latitude  The latitude of the point
@@ -116,12 +113,12 @@ public class Position implements Validatable, Serializable {
     }
 
     /**
-     * Validate the given latitude, longitude and altitude, Constructs a Point only when given coordinates valid.
-     * Otherwise, throws {@link GeoJsonValidationException} with validation errors.
+     * Creates and validates a position from longitude, latitude, and height in meters above or below the WGS 84
+     * reference ellipsoid.
      *
      * @param longitude The longitude of the point
      * @param latitude  The latitude of the point
-     * @param altitude  The altitude of the point
+     * @param altitude  The height in meters above or below the WGS 84 reference ellipsoid
      * @throws GeoJsonValidationException with validation errors
      */
     public static Position of(double longitude, double latitude, double altitude) {
@@ -129,9 +126,9 @@ public class Position implements Validatable, Serializable {
     }
 
     /**
-     * Returns the coordinates of the point, contains latitude, longitude and optional altitude.
+     * Returns the coordinates in longitude, latitude, optional-height order.
      *
-     * @return The [longitude, latitude, altitude]
+     * @return The [longitude, latitude, optional height] coordinate array
      */
     @JsonIgnore
     public double[] getCoordinates() {
@@ -159,9 +156,9 @@ public class Position implements Validatable, Serializable {
     }
 
     /**
-     * Returns the altitude of the point.
+     * Returns the optional height (altitude) of the point.
      *
-     * @return The altitude, usually ranging from -11000 to 11000 meters, but no guaranty for the range.
+     * @return The height in meters above or below the WGS 84 reference ellipsoid, or {@link Double#NaN} when absent
      */
     @JsonIgnore
     public double getAltitude() {
@@ -187,7 +184,7 @@ public class Position implements Validatable, Serializable {
      * Validates the coordinates of the current GeoJSON object and checks if they conform to
      * the expected ranges and lengths. The method performs several checks:
      * <ul>
-     *     <li>Ensures that the length of the coordinates array is either 2(longitude and latitude) or 3(longitude, latitude and altitude).</li>
+     *     <li>Ensures that the length of the coordinates array is 2 (longitude and latitude) or 3 (including height).</li>
      *     <li>Validates the longitude value to ensure it is within the acceptable range between -180 and 180, both inclusive.</li>
      *     <li>Validates the latitude value to ensure it is within the acceptable range between -90 and 90, both inclusive.</li>
      * </ul>

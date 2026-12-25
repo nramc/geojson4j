@@ -48,6 +48,10 @@ import org.apache.commons.lang3.StringUtils;
  * {@link Validatable} interface to support validation according to the GeoJSON specification.
  * </p>
  *
+ * <p>A missing or null geometry is represented as {@code null}. Missing or null properties are normalized to an
+ * empty map. A missing id is represented as {@code null}. Foreign members are not modeled and cannot be preserved
+ * through a deserialization/serialization round-trip.</p>
+ *
  * <p>This class is immutable and thread-safe. All collections are unmodifiable.</p>
  *
  * <p>GeoJSON Specification Reference:
