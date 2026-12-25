@@ -43,6 +43,9 @@ import org.apache.commons.collections4.CollectionUtils;
  * - Each hole must also be a closed ring, and can be empty if no holes exist.
  * </p>
  *
+ * <p>Factory methods normalize exterior rings to counterclockwise winding and holes to clockwise winding.
+ * Constructors used for deserialization preserve the input winding, which validation does not reject.</p>
+ *
  * <p>This class is designed to be used with frameworks that serialize and deserialize GeoJSON objects, such as
  * Jackson for JSON parsing and ORM frameworks for persistence. The object can be validated using the {@link #validate()} method
  * to ensure its integrity according to GeoJSON standards.
@@ -129,7 +132,7 @@ public class PolygonCoordinates implements Validatable, Serializable {
      */
     @SafeVarargs
     public static PolygonCoordinates of(List<Position>... positions) {
-        return ValidationUtils.validateAndThrowErrorIfInvalid(new PolygonCoordinates(Arrays.asList(positions)));
+        return validateAndNormalizeWinding(new PolygonCoordinates(Arrays.asList(positions)));
     }
 
     /**
@@ -150,7 +153,7 @@ public class PolygonCoordinates implements Validatable, Serializable {
      *                                    or a non-closed linear ring.
      */
     public static PolygonCoordinates of(List<List<Position>> linearRings) {
-        return ValidationUtils.validateAndThrowErrorIfInvalid(new PolygonCoordinates(linearRings));
+        return validateAndNormalizeWinding(new PolygonCoordinates(linearRings));
     }
 
     /**
@@ -171,7 +174,50 @@ public class PolygonCoordinates implements Validatable, Serializable {
      *                                    or a non-closed ring.
      */
     public static PolygonCoordinates of(final List<Position> exterior, final List<List<Position>> holes) {
-        return ValidationUtils.validateAndThrowErrorIfInvalid(new PolygonCoordinates(exterior, holes));
+        return validateAndNormalizeWinding(new PolygonCoordinates(exterior, holes));
+    }
+
+    static PolygonCoordinates withNormalizedWinding(PolygonCoordinates coordinates) {
+        if (coordinates == null) {
+            return null;
+        }
+        List<List<Position>> normalizedHoles = CollectionUtils.emptyIfNull(coordinates.holes).stream()
+                .map(hole -> normalizeRing(hole, false))
+                .toList();
+        return new PolygonCoordinates(normalizeRing(coordinates.exterior, true), normalizedHoles);
+    }
+
+    private static PolygonCoordinates validateAndNormalizeWinding(PolygonCoordinates coordinates) {
+        return ValidationUtils.validateAndThrowErrorIfInvalid(withNormalizedWinding(coordinates));
+    }
+
+    private static List<Position> normalizeRing(List<Position> ring, boolean counterclockwise) {
+        if (CollectionUtils.size(ring) < 4
+                || ring.stream().anyMatch(position -> position == null || position.getCoordinates() == null || !position.isValid())) {
+            return ring;
+        }
+        if (!ring.getFirst().equals(ring.getLast())) {
+            return ring;
+        }
+
+        double signedArea = signedArea(ring);
+        if (signedArea == 0.0 || !Double.isFinite(signedArea) || (signedArea > 0.0) == counterclockwise) {
+            return ring;
+        }
+
+        List<Position> reversedRing = new ArrayList<>(ring);
+        Collections.reverse(reversedRing);
+        return reversedRing;
+    }
+
+    private static double signedArea(List<Position> ring) {
+        double area = 0.0;
+        for (int index = 0; index < ring.size() - 1; index++) {
+            Position current = ring.get(index);
+            Position next = ring.get(index + 1);
+            area += current.getLongitude() * next.getLatitude() - next.getLongitude() * current.getLatitude();
+        }
+        return area;
     }
 
     /**

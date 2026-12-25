@@ -123,7 +123,7 @@ public final class MultiPolygon extends Geometry {
      * @throws GeoJsonValidationException if the constructed MultiPolygon is invalid according to the GeoJSON specification.
      */
     public static MultiPolygon of(PolygonCoordinates... coordinates) {
-        return ValidationUtils.validateAndThrowErrorIfInvalid(new MultiPolygon(MULTI_POLYGON, List.of(coordinates)));
+        return of(List.of(coordinates));
     }
 
     /**
@@ -140,7 +140,7 @@ public final class MultiPolygon extends Geometry {
      * @throws GeoJsonValidationException if the constructed MultiPolygon is invalid according to the GeoJSON specification.
      */
     public static MultiPolygon of(List<PolygonCoordinates> coordinates) {
-        return ValidationUtils.validateAndThrowErrorIfInvalid(new MultiPolygon(MULTI_POLYGON, coordinates));
+        return ValidationUtils.validateAndThrowErrorIfInvalid(new MultiPolygon(MULTI_POLYGON, withNormalizedWinding(coordinates)));
     }
 
     /**
@@ -151,7 +151,14 @@ public final class MultiPolygon extends Geometry {
      * @return a validated MultiPolygon
      */
     public static MultiPolygon of(List<PolygonCoordinates> coordinates, BoundingBox bbox) {
-        return ValidationUtils.validateAndThrowErrorIfInvalid(new MultiPolygon(MULTI_POLYGON, coordinates, bbox));
+        return ValidationUtils.validateAndThrowErrorIfInvalid(
+                new MultiPolygon(MULTI_POLYGON, withNormalizedWinding(coordinates), bbox));
+    }
+
+    private static List<PolygonCoordinates> withNormalizedWinding(List<PolygonCoordinates> coordinates) {
+        return coordinates == null
+                ? null
+                : coordinates.stream().map(PolygonCoordinates::withNormalizedWinding).toList();
     }
 
     /**

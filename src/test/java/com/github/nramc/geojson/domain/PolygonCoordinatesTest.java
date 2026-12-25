@@ -212,6 +212,23 @@ class PolygonCoordinatesTest {
     }
 
     @Test
+    void factory_shouldNormalizeExteriorAndHoleWinding() {
+        List<Position> clockwiseExterior = List.of(
+                Position.of(100, 0), Position.of(100, 1), Position.of(101, 1), Position.of(101, 0), Position.of(100, 0));
+        List<Position> counterclockwiseHole = List.of(
+                Position.of(100.8, 0.8), Position.of(100.2, 0.8), Position.of(100.2, 0.2),
+                Position.of(100.8, 0.2), Position.of(100.8, 0.8));
+
+        PolygonCoordinates coordinates = PolygonCoordinates.of(clockwiseExterior, List.of(counterclockwiseHole));
+
+        assertThat(coordinates.getExterior()).containsExactly(
+                Position.of(100, 0), Position.of(101, 0), Position.of(101, 1), Position.of(100, 1), Position.of(100, 0));
+        assertThat(coordinates.getHoles()).containsExactly(List.of(
+                Position.of(100.8, 0.8), Position.of(100.8, 0.2), Position.of(100.2, 0.2),
+                Position.of(100.2, 0.8), Position.of(100.8, 0.8)));
+    }
+
+    @Test
     void toString_shouldProvideFormatedStringWithAllArguments() {
         List<Position> exteriorRing = List.of(
                 Position.of(100, 0),
