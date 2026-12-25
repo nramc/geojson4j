@@ -37,7 +37,8 @@ import org.apache.commons.lang3.StringUtils;
  * Represents a GeoJSON FeatureCollection object, which is a collection of {@link Feature} objects.
  *
  * <p>A FeatureCollection is an object that contains an array of features, each representing a geographic
- * feature with a geometry and properties. The type of the FeatureCollection should always be "FeatureCollection", as specified by the GeoJSON standard.
+ * feature with a geometry (which may be null) and properties. The type of the FeatureCollection should always be
+ * "FeatureCollection", as specified by the GeoJSON standard.
  * </p>
  *
  * <p>This class implements the {@link Validatable} interface to support validation of the feature collection

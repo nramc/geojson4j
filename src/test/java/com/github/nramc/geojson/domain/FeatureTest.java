@@ -32,6 +32,7 @@ import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -75,6 +76,22 @@ class FeatureTest {
                 .satisfies(feature -> assertThat(feature.getGeometry()).extracting(GeoJson::getType).isEqualTo(POLYGON))
                 .satisfies(feature -> assertThat(feature.getProperties()).contains(entry("name", "Olympic Park")))
                 .satisfies(feature -> assertThat(feature.getProperties()).contains(entry("size", 85)));
+    }
+
+    @Test
+    void deserialization_withNullGeometry() {
+        String json = """
+                {
+                  "type": "Feature",
+                  "id": "unlocated",
+                  "geometry": null,
+                  "properties": {"name": "Unlocated"}
+                }""";
+
+        Feature feature = JSON_MAPPER.readValue(json, Feature.class);
+
+        assertThat(feature.getGeometry()).isNull();
+        assertThat(feature.isValid()).isTrue();
     }
 
     @Test
@@ -129,6 +146,16 @@ class FeatureTest {
     }
 
     @Test
+    void equalsAndHashCode_shouldSupportNullGeometry() {
+        Feature feature = Feature.of("unlocated", null, Map.of("name", "Unlocated"));
+        Feature equalFeature = Feature.of("unlocated", null, Map.of("name", "Unlocated"));
+
+        assertThat(feature).isEqualTo(equalFeature).hasSameHashCodeAs(equalFeature);
+        assertThat(Set.of(feature)).contains(equalFeature);
+        assertThat(feature).isNotEqualTo(Feature.of("different-id", null, Map.of("name", "Unlocated")));
+    }
+
+    @Test
     void verifyJavaSerializationAndDeserialization() throws Exception {
         Feature originalFeature = Feature.of(
                 "test-id-123",
@@ -139,7 +166,7 @@ class FeatureTest {
         // Serialize to byte array
         byte[] serialized;
         try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
-             ObjectOutputStream oos = new ObjectOutputStream(baos)) {
+                ObjectOutputStream oos = new ObjectOutputStream(baos)) {
             oos.writeObject(originalFeature);
             serialized = baos.toByteArray();
         }
@@ -147,7 +174,7 @@ class FeatureTest {
         // Deserialize from byte array
         Feature deserializedFeature;
         try (ByteArrayInputStream bais = new ByteArrayInputStream(serialized);
-             ObjectInputStream ois = new ObjectInputStream(bais)) {
+                ObjectInputStream ois = new ObjectInputStream(bais)) {
             deserializedFeature = (Feature) ois.readObject();
         }
 
@@ -238,15 +265,12 @@ class FeatureTest {
     }
 
     @Test
-    void verifyValidationWithInvalidGeometry() {
+    void verifyValidationWithNullGeometry() {
         Feature feature = new Feature(FEATURE, "test-id", null, Map.of());
 
         ValidationResult result = feature.validate();
 
-        assertThat(result.hasErrors()).isTrue();
-        assertThat(result.getErrors())
-                .extracting(ValidationError::getField)
-                .contains("geometry");
+        assertThat(result.hasErrors()).isFalse();
     }
 
     @Test
@@ -282,10 +306,17 @@ class FeatureTest {
 
     @Test
     void verifyFactoryMethodValidation() {
-        assertThatThrownBy(() ->
-                Feature.of("test-id", null, null)
-        ).isInstanceOf(GeoJsonValidationException.class)
-                .hasMessageContaining("GeoJson Invalid");
+        var point = new Point("Point", null);
+        assertThatThrownBy(() -> Feature.of("test-id", point, null))
+                .isInstanceOf(GeoJsonValidationException.class).hasMessageContaining("GeoJson Invalid");
+    }
+
+    @Test
+    void verifyFactoryMethodAllowsNullGeometry() {
+        Feature feature = Feature.of("test-id", null, null);
+
+        assertThat(feature.getGeometry()).isNull();
+        assertThat(feature.isValid()).isTrue();
     }
 
     @Test
@@ -298,10 +329,7 @@ class FeatureTest {
         assertThat(feature.getProperties()).isEmpty();
 
         ValidationResult result = feature.validate();
-        assertThat(result.hasErrors()).isTrue();
-        assertThat(result.getErrors())
-                .extracting(ValidationError::getField)
-                .contains("geometry");
+        assertThat(result.hasErrors()).isFalse();
     }
 
     @Test

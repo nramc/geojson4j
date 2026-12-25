@@ -76,7 +76,7 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
      *
      * @param type       The type of the feature. It should be "Feature" as per the GeoJSON specification.
      * @param id         The identifier for the feature. Can be null if no identifier is provided.
-     * @param geometry   The geometry representing the feature's shape. Cannot be null.
+     * @param geometry   The geometry representing the feature's shape. Can be null for an unlocated feature.
      * @param properties A map of properties associated with the feature. Can be empty or null.
      */
     @JsonCreator
@@ -99,7 +99,7 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
      * </p>
      *
      * @param id         The identifier for the feature. Can be null if no identifier is provided.
-     * @param geometry   The geometry representing the feature's shape. Cannot be null.
+     * @param geometry   The geometry representing the feature's shape. Can be null for an unlocated feature.
      * @param properties A map of properties associated with the feature. Can be empty or null.
      * @return A validated {@link Feature} object.
      * @throws GeoJsonValidationException if the Feature is invalid according to GeoJSON validation rules.
@@ -181,8 +181,7 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
      * <p>The validation checks include:
      * <ul>
      *     <li>The type must be "Feature".</li>
-     *     <li>The geometry must not be null.</li>
-     *     <li>The geometry must be valid, as determined by the {@link Geometry#validate()} method.</li>
+     *     <li>If present, the geometry must be valid, as determined by the {@link Geometry#validate()} method.</li>
      * </ul>
      * </p>
      *
@@ -193,9 +192,6 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
         Set<ValidationError> errors = new HashSet<>();
         if (StringUtils.isBlank(type) || !Objects.equals(type, FEATURE)) {
             errors.add(ValidationError.of("type", "type '%s' is not valid. expected '%s'".formatted(type, FEATURE), "type.invalid"));
-        }
-        if (geometry == null) {
-            errors.add(ValidationError.of("geometry", "geometry should not be empty/blank", "geometry.invalid.empty"));
         }
         Optional.ofNullable(geometry).map(Geometry::validate)
                 .filter(ValidationResult::hasErrors)
@@ -236,7 +232,10 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
             return false;
         }
 
-        return type.equals(feature.type) && Objects.equals(id, feature.id) && geometry.equals(feature.geometry) && properties.equals(feature.properties);
+        return type.equals(feature.type)
+                && Objects.equals(id, feature.id)
+                && Objects.equals(geometry, feature.geometry)
+                && properties.equals(feature.properties);
     }
 
     /**
@@ -251,7 +250,7 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
     public int hashCode() {
         int result = type.hashCode();
         result = 31 * result + Objects.hashCode(id);
-        result = 31 * result + geometry.hashCode();
+        result = 31 * result + Objects.hashCode(geometry);
         return 31 * result + properties.hashCode();
     }
 }
