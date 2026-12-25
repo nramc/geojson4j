@@ -95,6 +95,38 @@ class FeatureTest {
     }
 
     @Test
+    void deserialization_withNullPropertyValue_shouldValidateAndRoundTrip() {
+        String json = """
+                {
+                  "type": "Feature",
+                  "id": "test",
+                  "geometry": null,
+                  "properties": {"note": null}
+                }""";
+
+        Feature feature = JSON_MAPPER.readValue(json, Feature.class);
+
+        assertThat(feature.isValid()).isTrue();
+        assertThat(feature.getProperties()).containsKey("note").contains(entry("note", null));
+        assertThat(feature.getPropertyIfExists("note")).isEmpty();
+        assertThat(JSON_MAPPER.readTree(JSON_MAPPER.writeValueAsString(feature))).isEqualTo(JSON_MAPPER.readTree(json));
+    }
+
+    @Test
+    @SuppressWarnings("java:S5778")
+        // Suppress Sonar warning about multiple function calls
+    void factory_withNullPropertyValue_shouldPreserveImmutableProperties() {
+        Map<String, Serializable> properties = new HashMap<>();
+        properties.put("note", null);
+
+        Feature feature = Feature.of("id", null, properties);
+
+        assertThat(feature.getProperties()).contains(entry("note", null));
+        assertThatThrownBy(() -> feature.getProperties().put("other", "value"))
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
     void numericId_shouldPreserveJsonNumberAndExposeTypedValue() {
         String json = """
                 {

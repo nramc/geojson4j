@@ -29,6 +29,8 @@ import com.github.nramc.geojson.validator.ValidationUtils;
 import java.io.Serial;
 import java.io.Serializable;
 import java.text.MessageFormat;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
@@ -93,7 +95,9 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
         super(type);
         this.id = id;
         this.geometry = geometry;
-        this.properties = Map.copyOf(MapUtils.emptyIfNull(properties));
+        Map<String, Serializable> copiedProperties = new HashMap<>(MapUtils.emptyIfNull(properties));
+        copiedProperties.keySet().forEach(Objects::requireNonNull);
+        this.properties = Collections.unmodifiableMap(copiedProperties);
     }
 
     /**
@@ -174,7 +178,7 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
     /**
      * Retrieves a property by its name, wrapped in an Optional.
      *
-     * <p>If the property does not exist, an empty {@link Optional} will be returned.</p>
+     * <p>If the property does not exist or its value is {@code null}, an empty {@link Optional} will be returned.</p>
      *
      * @param property The name of the property to retrieve.
      * @return An {@link Optional} containing the property value, or an empty Optional if the property does not exist.
