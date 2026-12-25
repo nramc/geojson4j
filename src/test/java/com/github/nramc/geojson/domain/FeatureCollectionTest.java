@@ -166,24 +166,21 @@ class FeatureCollectionTest {
     }
 
     @Test
-    void validation_shouldValidateAllFeatures() {
+    void validation_shouldAllowNullGeometryInFeatures() {
         Feature validFeature = Feature.of("valid-id", Point.of(0.0, 0.0), Map.of());
-        Feature invalidFeature = new Feature("Feature", "invalid-id", null, Map.of()); // null geometry
+        Feature unlocatedFeature = new Feature("Feature", "unlocated-id", null, Map.of());
 
         FeatureCollection collection = new FeatureCollection(FEATURE_COLLECTION,
-                List.of(validFeature, invalidFeature));
+                List.of(validFeature, unlocatedFeature));
 
         ValidationResult result = collection.validate();
 
-        assertThat(result.hasErrors()).isTrue();
-        assertThat(result.getErrors())
-                .extracting(ValidationError::getField)
-                .contains("geometry");
+        assertThat(result.hasErrors()).isFalse();
     }
 
     @Test
     void factoryMethod_shouldThrowExceptionForInvalidFeatures() {
-        Feature invalidFeature = new Feature("Feature", "invalid-id", null, Map.of());
+        Feature invalidFeature = new Feature("InvalidType", "invalid-id", null, Map.of());
         List<Feature> features = List.of(invalidFeature);
 
         assertThatThrownBy(() -> FeatureCollection.of(features))
