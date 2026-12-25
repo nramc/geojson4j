@@ -82,7 +82,7 @@ public final class MultiPoint extends Geometry {
     @JsonCreator
     public MultiPoint(@JsonProperty("type") String type, @JsonProperty("coordinates") List<Position> coordinates) {
         super(type);
-        this.coordinates = Collections.unmodifiableList(coordinates);
+        this.coordinates = coordinates == null ? null : Collections.unmodifiableList(coordinates);
     }
 
     /**

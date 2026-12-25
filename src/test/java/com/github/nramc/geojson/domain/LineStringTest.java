@@ -35,6 +35,11 @@ class LineStringTest {
     private static final JsonMapper JSON_MAPPER = new JsonMapper();
 
     @Test
+    void noArgumentConstructor_shouldAllowValidationOfMissingCoordinates() {
+        assertThat(new LineString().isValid()).isFalse();
+    }
+
+    @Test
     void deserialization_withLongitudeAndLatitude_shouldCreateValidObject() {
         String json = """
                 { "type": "LineString", "coordinates": [ [100.0, 0.0], [101.0, 1.0] ] }""";
