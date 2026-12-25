@@ -23,6 +23,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.github.nramc.geojson.validator.ValidationError;
 import com.github.nramc.geojson.validator.ValidationResult;
 import com.github.nramc.geojson.validator.ValidationUtils;
+import java.io.Serial;
 import java.text.MessageFormat;
 import java.util.Arrays;
 import java.util.Collections;
@@ -55,6 +56,9 @@ import org.apache.commons.lang3.StringUtils;
  * @see Geometry
  */
 public final class MultiPoint extends Geometry {
+    @Serial
+    private static final long serialVersionUID = -5047574250876965588L;
+
     private final List<Position> coordinates;
 
     /**
@@ -79,9 +83,23 @@ public final class MultiPoint extends Geometry {
      * @param type        The type of the geometry, typically "MultiPoint".
      * @param coordinates The list of positions that make up the MultiPoint.
      */
-    @JsonCreator
     public MultiPoint(@JsonProperty("type") String type, @JsonProperty("coordinates") List<Position> coordinates) {
-        super(type);
+        this(type, coordinates, null);
+    }
+
+    /**
+     * Constructs a MultiPoint with the given coordinates and optional bounding box.
+     *
+     * @param type the GeoJSON type literal
+     * @param coordinates the point positions
+     * @param bbox the optional RFC 7946 bounding box
+     */
+    @JsonCreator
+    public MultiPoint(
+            @JsonProperty("type") String type,
+            @JsonProperty("coordinates") List<Position> coordinates,
+            @JsonProperty("bbox") BoundingBox bbox) {
+        super(type, bbox);
         this.coordinates = coordinates == null ? null : Collections.unmodifiableList(coordinates);
     }
 
@@ -94,6 +112,17 @@ public final class MultiPoint extends Geometry {
      */
     public static MultiPoint of(List<Position> coordinates) {
         return ValidationUtils.validateAndThrowErrorIfInvalid(new MultiPoint(MULTI_POINT, coordinates));
+    }
+
+    /**
+     * Creates a validated MultiPoint with an optional RFC 7946 bounding box.
+     *
+     * @param coordinates the positions in this MultiPoint
+     * @param bbox the optional 2D or 3D bounding box
+     * @return a validated MultiPoint
+     */
+    public static MultiPoint of(List<Position> coordinates, BoundingBox bbox) {
+        return ValidationUtils.validateAndThrowErrorIfInvalid(new MultiPoint(MULTI_POINT, coordinates, bbox));
     }
 
     /**
@@ -126,6 +155,11 @@ public final class MultiPoint extends Geometry {
         return coordinates;
     }
 
+    @Override
+    int getCoordinateDimension() {
+        return coordinateDimensionOf(CollectionUtils.emptyIfNull(coordinates).stream());
+    }
+
     /**
      * Validates the MultiPoint geometry.
      *
@@ -153,6 +187,7 @@ public final class MultiPoint extends Geometry {
                 .filter(ValidationResult::hasErrors)
                 .map(ValidationResult::getErrors)
                 .forEach(errors::addAll);
+        addBboxValidationErrors(errors);
 
         return new ValidationResult(errors);
     }
@@ -167,7 +202,7 @@ public final class MultiPoint extends Geometry {
      */
     @Override
     public String toString() {
-        return MessageFormat.format("MultiPoint'{'type=''{0}'', coordinates={1}'}'", type, coordinates);
+        return MessageFormat.format("MultiPoint'{'type=''{0}'', coordinates={1}{2}'}'", type, coordinates, bbox == null ? "" : ", bbox=" + bbox);
     }
 
     /**
@@ -185,7 +220,7 @@ public final class MultiPoint extends Geometry {
             return false;
         }
 
-        return Objects.equals(type, that.type) && Objects.equals(coordinates, that.coordinates);
+        return Objects.equals(type, that.type) && Objects.equals(coordinates, that.coordinates) && Objects.equals(bbox, that.bbox);
     }
 
     /**
@@ -196,6 +231,7 @@ public final class MultiPoint extends Geometry {
     @Override
     public int hashCode() {
         int result = Objects.hashCode(type);
-        return 31 * result + Objects.hashCode(coordinates);
+        result = 31 * result + Objects.hashCode(coordinates);
+        return bbox == null ? result : 31 * result + bbox.hashCode();
     }
 }

@@ -23,6 +23,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.github.nramc.geojson.validator.ValidationError;
 import com.github.nramc.geojson.validator.ValidationResult;
 import com.github.nramc.geojson.validator.ValidationUtils;
+import java.io.Serial;
 import java.text.MessageFormat;
 import java.util.HashSet;
 import java.util.List;
@@ -59,6 +60,9 @@ import org.apache.commons.lang3.StringUtils;
  * @see Position
  */
 public final class Polygon extends Geometry {
+    @Serial
+    private static final long serialVersionUID = 4351597880425091948L;
+
     private final PolygonCoordinates coordinates;
 
     /**
@@ -79,9 +83,23 @@ public final class Polygon extends Geometry {
      * @param type        The GeoJSON type, which should be "Polygon" for valid Polygon objects.
      * @param coordinates The {@link PolygonCoordinates} object representing the exterior and interior rings.
      */
-    @JsonCreator
     public Polygon(@JsonProperty("type") final String type, @JsonProperty("coordinates") final PolygonCoordinates coordinates) {
-        super(type);
+        this(type, coordinates, null);
+    }
+
+    /**
+     * Constructs a Polygon with the given coordinates and optional bounding box.
+     *
+     * @param type the GeoJSON type literal
+     * @param coordinates the polygon coordinate rings
+     * @param bbox the optional RFC 7946 bounding box
+     */
+    @JsonCreator
+    public Polygon(
+            @JsonProperty("type") final String type,
+            @JsonProperty("coordinates") final PolygonCoordinates coordinates,
+            @JsonProperty("bbox") final BoundingBox bbox) {
+        super(type, bbox);
         this.coordinates = coordinates;
     }
 
@@ -116,6 +134,17 @@ public final class Polygon extends Geometry {
      */
     public static Polygon of(PolygonCoordinates coordinates) {
         return ValidationUtils.validateAndThrowErrorIfInvalid(new Polygon(POLYGON, coordinates));
+    }
+
+    /**
+     * Creates a validated Polygon with an optional RFC 7946 bounding box.
+     *
+     * @param coordinates the polygon coordinate rings
+     * @param bbox the optional 2D or 3D bounding box
+     * @return a validated Polygon
+     */
+    public static Polygon of(PolygonCoordinates coordinates, BoundingBox bbox) {
+        return ValidationUtils.validateAndThrowErrorIfInvalid(new Polygon(POLYGON, coordinates, bbox));
     }
 
     /**
@@ -157,6 +186,7 @@ public final class Polygon extends Geometry {
                 errors.addAll(coordinatesValidationResult.getErrors());
             }
         }
+        addBboxValidationErrors(errors);
 
         return new ValidationResult(errors);
     }
@@ -181,6 +211,16 @@ public final class Polygon extends Geometry {
         return coordinates;
     }
 
+    @Override
+    int getCoordinateDimension() {
+        if (coordinates == null) {
+            return 0;
+        }
+        return coordinateDimensionOf(coordinates.getCoordinates().stream()
+                .filter(Objects::nonNull)
+                .flatMap(List::stream));
+    }
+
     /**
      * Returns a string representation of the Polygon object, including its type
      * and coordinates formatted in a human-readable way.
@@ -189,7 +229,7 @@ public final class Polygon extends Geometry {
      */
     @Override
     public String toString() {
-        return MessageFormat.format("Polygon'{'type=''{0}'', coordinates={1}'}'", type, coordinates);
+        return MessageFormat.format("Polygon'{'type=''{0}'', coordinates={1}{2}'}'", type, coordinates, bbox == null ? "" : ", bbox=" + bbox);
     }
 
     /**
@@ -208,7 +248,7 @@ public final class Polygon extends Geometry {
             return false;
         }
 
-        return type.equals(polygon.type) && coordinates.equals(polygon.coordinates);
+        return type.equals(polygon.type) && Objects.equals(coordinates, polygon.coordinates) && Objects.equals(bbox, polygon.bbox);
     }
 
     /**
@@ -220,6 +260,7 @@ public final class Polygon extends Geometry {
     @Override
     public int hashCode() {
         int result = type.hashCode();
-        return 31 * result + coordinates.hashCode();
+        result = 31 * result + Objects.hashCode(coordinates);
+        return bbox == null ? result : 31 * result + bbox.hashCode();
     }
 }

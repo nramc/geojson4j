@@ -25,6 +25,7 @@ import com.github.nramc.geojson.validator.Validatable;
 import com.github.nramc.geojson.validator.ValidationError;
 import com.github.nramc.geojson.validator.ValidationResult;
 import com.github.nramc.geojson.validator.ValidationUtils;
+import java.io.Serial;
 import java.text.MessageFormat;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -61,6 +62,9 @@ import org.apache.commons.lang3.StringUtils;
  * </p>
  */
 public final class GeometryCollection extends Geometry {
+    @Serial
+    private static final long serialVersionUID = 3007943517355681754L;
+
     private final List<Geometry> geometries;
 
     /**
@@ -85,9 +89,23 @@ public final class GeometryCollection extends Geometry {
      * @param geometries A list of {@link Geometry} objects to include in the collection. Must not contain null values
      *                   or nested GeometryCollections.
      */
-    @JsonCreator
     public GeometryCollection(@JsonProperty("type") String type, @JsonProperty("geometries") List<Geometry> geometries) {
-        super(type);
+        this(type, geometries, null);
+    }
+
+    /**
+     * Constructs a GeometryCollection with the given geometries and optional bounding box.
+     *
+     * @param type the GeoJSON type literal
+     * @param geometries the geometries in the collection
+     * @param bbox the optional RFC 7946 bounding box
+     */
+    @JsonCreator
+    public GeometryCollection(
+            @JsonProperty("type") String type,
+            @JsonProperty("geometries") List<Geometry> geometries,
+            @JsonProperty("bbox") BoundingBox bbox) {
+        super(type, bbox);
         this.geometries = CollectionUtils.isNotEmpty(geometries) ? List.copyOf(geometries) : List.of();
     }
 
@@ -105,6 +123,17 @@ public final class GeometryCollection extends Geometry {
      */
     public static GeometryCollection of(List<Geometry> geometries) {
         return ValidationUtils.validateAndThrowErrorIfInvalid(new GeometryCollection(GEOMETRY_COLLECTION, geometries));
+    }
+
+    /**
+     * Creates a validated GeometryCollection with an optional RFC 7946 bounding box.
+     *
+     * @param geometries the geometries in the collection
+     * @param bbox the optional 2D or 3D bounding box
+     * @return a validated GeometryCollection
+     */
+    public static GeometryCollection of(List<Geometry> geometries, BoundingBox bbox) {
+        return ValidationUtils.validateAndThrowErrorIfInvalid(new GeometryCollection(GEOMETRY_COLLECTION, geometries, bbox));
     }
 
     /**
@@ -143,6 +172,11 @@ public final class GeometryCollection extends Geometry {
         return geometries;
     }
 
+    @Override
+    int getCoordinateDimension() {
+        return combinedCoordinateDimensionOf(CollectionUtils.emptyIfNull(geometries).stream());
+    }
+
     /**
      * Validates the GeometryCollection to ensure it conforms to the GeoJSON specification.
      *
@@ -171,6 +205,7 @@ public final class GeometryCollection extends Geometry {
                 .filter(ValidationResult::hasErrors)
                 .map(ValidationResult::getErrors)
                 .forEach(errors::addAll);
+        addBboxValidationErrors(errors);
 
         return new ValidationResult(errors);
     }
@@ -184,7 +219,7 @@ public final class GeometryCollection extends Geometry {
      */
     @Override
     public String toString() {
-        return MessageFormat.format("GeometryCollection'{'type=''{0}'', geometries={1}'}'", type, geometries);
+        return MessageFormat.format("GeometryCollection'{'type=''{0}'', geometries={1}{2}'}'", type, geometries, bbox == null ? "" : ", bbox=" + bbox);
     }
 
     /**
@@ -205,7 +240,7 @@ public final class GeometryCollection extends Geometry {
             return false;
         }
 
-        return type.equals(that.type) && geometries.equals(that.geometries);
+        return type.equals(that.type) && geometries.equals(that.geometries) && Objects.equals(bbox, that.bbox);
     }
 
     /**
@@ -219,6 +254,7 @@ public final class GeometryCollection extends Geometry {
     @Override
     public int hashCode() {
         int result = type.hashCode();
-        return 31 * result + geometries.hashCode();
+        result = 31 * result + geometries.hashCode();
+        return bbox == null ? result : 31 * result + bbox.hashCode();
     }
 }

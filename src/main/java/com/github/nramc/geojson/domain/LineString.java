@@ -23,6 +23,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.github.nramc.geojson.validator.ValidationError;
 import com.github.nramc.geojson.validator.ValidationResult;
 import com.github.nramc.geojson.validator.ValidationUtils;
+import java.io.Serial;
 import java.text.MessageFormat;
 import java.util.Arrays;
 import java.util.Collections;
@@ -56,6 +57,9 @@ import org.apache.commons.lang3.StringUtils;
  * @see Geometry
  */
 public final class LineString extends Geometry {
+    @Serial
+    private static final long serialVersionUID = 6431815933812923655L;
+
     private final List<Position> coordinates;
 
     /**
@@ -77,9 +81,23 @@ public final class LineString extends Geometry {
      * @param type        The type of GeoJSON geometry, expected to be "LineString".
      * @param coordinates The list of coordinates that make up the LineString, which must be a valid list of {@link Position}.
      */
-    @JsonCreator
     public LineString(@JsonProperty("type") String type, @JsonProperty("coordinates") List<Position> coordinates) {
-        super(type);
+        this(type, coordinates, null);
+    }
+
+    /**
+     * Constructs a LineString with the given coordinates and optional bounding box.
+     *
+     * @param type the GeoJSON type literal
+     * @param coordinates the line positions
+     * @param bbox the optional RFC 7946 bounding box
+     */
+    @JsonCreator
+    public LineString(
+            @JsonProperty("type") String type,
+            @JsonProperty("coordinates") List<Position> coordinates,
+            @JsonProperty("bbox") BoundingBox bbox) {
+        super(type, bbox);
         this.coordinates = coordinates == null ? null : Collections.unmodifiableList(coordinates);
     }
 
@@ -93,6 +111,17 @@ public final class LineString extends Geometry {
      */
     public static LineString of(List<Position> coordinates) {
         return ValidationUtils.validateAndThrowErrorIfInvalid(new LineString(LINE_STRING, coordinates));
+    }
+
+    /**
+     * Creates a validated LineString with an optional RFC 7946 bounding box.
+     *
+     * @param coordinates the positions in this LineString
+     * @param bbox the optional 2D or 3D bounding box
+     * @return a validated LineString
+     */
+    public static LineString of(List<Position> coordinates, BoundingBox bbox) {
+        return ValidationUtils.validateAndThrowErrorIfInvalid(new LineString(LINE_STRING, coordinates, bbox));
     }
 
     /**
@@ -131,6 +160,7 @@ public final class LineString extends Geometry {
                 .filter(ValidationResult::hasErrors)
                 .map(ValidationResult::getErrors)
                 .forEach(errors::addAll);
+        addBboxValidationErrors(errors);
 
         return new ValidationResult(errors);
     }
@@ -154,6 +184,11 @@ public final class LineString extends Geometry {
         return coordinates;
     }
 
+    @Override
+    int getCoordinateDimension() {
+        return coordinateDimensionOf(CollectionUtils.emptyIfNull(coordinates).stream());
+    }
+
     /**
      * Returns a string representation of the LineString.
      *
@@ -161,7 +196,7 @@ public final class LineString extends Geometry {
      */
     @Override
     public String toString() {
-        return MessageFormat.format("LineString'{'type=''{0}'', coordinates={1}'}'", type, coordinates);
+        return MessageFormat.format("LineString'{'type=''{0}'', coordinates={1}{2}'}'", type, coordinates, bbox == null ? "" : ", bbox=" + bbox);
     }
 
     /**
@@ -187,7 +222,7 @@ public final class LineString extends Geometry {
             return false;
         }
 
-        return type.equals(that.type) && coordinates.equals(that.coordinates);
+        return type.equals(that.type) && coordinates.equals(that.coordinates) && Objects.equals(bbox, that.bbox);
     }
 
     /**
@@ -204,6 +239,7 @@ public final class LineString extends Geometry {
     @Override
     public int hashCode() {
         int result = type.hashCode();
-        return 31 * result + coordinates.hashCode();
+        result = 31 * result + coordinates.hashCode();
+        return bbox == null ? result : 31 * result + bbox.hashCode();
     }
 }

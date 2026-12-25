@@ -25,6 +25,7 @@ import com.github.nramc.geojson.validator.Validatable;
 import com.github.nramc.geojson.validator.ValidationError;
 import com.github.nramc.geojson.validator.ValidationResult;
 import com.github.nramc.geojson.validator.ValidationUtils;
+import java.io.Serial;
 import java.text.MessageFormat;
 import java.util.HashSet;
 import java.util.List;
@@ -50,6 +51,9 @@ import org.apache.commons.lang3.StringUtils;
  */
 public final class FeatureCollection extends GeoJson implements Validatable {
 
+    @Serial
+    private static final long serialVersionUID = -3884130827364052595L;
+
     private final List<Feature> features;
 
     /**
@@ -71,9 +75,23 @@ public final class FeatureCollection extends GeoJson implements Validatable {
      * @param type     The type of the collection. It should be "FeatureCollection".
      * @param features A list of {@link Feature} objects that represent the features of this collection. The list can be empty, but it cannot be null.
      */
-    @JsonCreator
     public FeatureCollection(@JsonProperty("type") String type, @JsonProperty("features") List<Feature> features) {
-        super(type);
+        this(type, features, null);
+    }
+
+    /**
+     * Constructs a FeatureCollection with the given features and optional bounding box.
+     *
+     * @param type the GeoJSON type literal
+     * @param features the features in the collection
+     * @param bbox the optional RFC 7946 bounding box
+     */
+    @JsonCreator
+    public FeatureCollection(
+            @JsonProperty("type") String type,
+            @JsonProperty("features") List<Feature> features,
+            @JsonProperty("bbox") BoundingBox bbox) {
+        super(type, bbox);
         this.features = CollectionUtils.emptyIfNull(features).stream().toList();
     }
 
@@ -90,6 +108,17 @@ public final class FeatureCollection extends GeoJson implements Validatable {
      */
     public static FeatureCollection of(List<Feature> features) {
         return ValidationUtils.validateAndThrowErrorIfInvalid(new FeatureCollection(FEATURE_COLLECTION, features));
+    }
+
+    /**
+     * Creates a validated FeatureCollection with an optional RFC 7946 bounding box.
+     *
+     * @param features the features in the collection
+     * @param bbox the optional 2D or 3D bounding box
+     * @return a validated FeatureCollection
+     */
+    public static FeatureCollection of(List<Feature> features, BoundingBox bbox) {
+        return ValidationUtils.validateAndThrowErrorIfInvalid(new FeatureCollection(FEATURE_COLLECTION, features, bbox));
     }
 
     /**
@@ -128,6 +157,11 @@ public final class FeatureCollection extends GeoJson implements Validatable {
         return features;
     }
 
+    @Override
+    int getCoordinateDimension() {
+        return combinedCoordinateDimensionOf(CollectionUtils.emptyIfNull(features).stream());
+    }
+
     /**
      * Validates the FeatureCollection according to the GeoJSON specification.
      *
@@ -152,6 +186,7 @@ public final class FeatureCollection extends GeoJson implements Validatable {
                 .filter(ValidationResult::hasErrors)
                 .map(ValidationResult::getErrors)
                 .forEach(errors::addAll);
+        addBboxValidationErrors(errors);
 
         return new ValidationResult(errors);
     }
@@ -166,7 +201,7 @@ public final class FeatureCollection extends GeoJson implements Validatable {
      */
     @Override
     public String toString() {
-        return MessageFormat.format("FeatureCollection'{'type=''{0}'', features={1}'}'", type, features);
+        return MessageFormat.format("FeatureCollection'{'type=''{0}'', features={1}{2}'}'", type, features, bbox == null ? "" : ", bbox=" + bbox);
     }
 
     /**
@@ -187,7 +222,7 @@ public final class FeatureCollection extends GeoJson implements Validatable {
             return false;
         }
 
-        return Objects.equals(type, that.type) && Objects.equals(features, that.features);
+        return Objects.equals(type, that.type) && Objects.equals(features, that.features) && Objects.equals(bbox, that.bbox);
     }
 
     /**
@@ -201,6 +236,7 @@ public final class FeatureCollection extends GeoJson implements Validatable {
     @Override
     public int hashCode() {
         int result = Objects.hashCode(type);
-        return 31 * result + Objects.hashCode(features);
+        result = 31 * result + Objects.hashCode(features);
+        return bbox == null ? result : 31 * result + bbox.hashCode();
     }
 }

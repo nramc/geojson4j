@@ -24,6 +24,7 @@ import com.github.nramc.geojson.validator.GeoJsonValidationException;
 import com.github.nramc.geojson.validator.ValidationError;
 import com.github.nramc.geojson.validator.ValidationResult;
 import com.github.nramc.geojson.validator.ValidationUtils;
+import java.io.Serial;
 import java.text.MessageFormat;
 import java.util.Arrays;
 import java.util.Collection;
@@ -54,6 +55,9 @@ import org.apache.commons.lang3.StringUtils;
  * @see Geometry
  */
 public final class MultiLineString extends Geometry {
+    @Serial
+    private static final long serialVersionUID = -8764101372706904744L;
+
     private final List<List<Position>> coordinates;
 
     /**
@@ -75,9 +79,23 @@ public final class MultiLineString extends Geometry {
      * @param type        The type of GeoJSON geometry, expected to be "MultiLineString".
      * @param coordinates The list of coordinates, where each element is a list of {@link Position} objects representing a LineString.
      */
-    @JsonCreator
     public MultiLineString(@JsonProperty("type") String type, @JsonProperty("coordinates") List<List<Position>> coordinates) {
-        super(type);
+        this(type, coordinates, null);
+    }
+
+    /**
+     * Constructs a MultiLineString with the given coordinates and optional bounding box.
+     *
+     * @param type the GeoJSON type literal
+     * @param coordinates the line coordinate sequences
+     * @param bbox the optional RFC 7946 bounding box
+     */
+    @JsonCreator
+    public MultiLineString(
+            @JsonProperty("type") String type,
+            @JsonProperty("coordinates") List<List<Position>> coordinates,
+            @JsonProperty("bbox") BoundingBox bbox) {
+        super(type, bbox);
         this.coordinates = coordinates == null ? null : Collections.unmodifiableList(coordinates);
     }
 
@@ -91,6 +109,18 @@ public final class MultiLineString extends Geometry {
      */
     public static MultiLineString of(List<List<Position>> coordinates) throws GeoJsonValidationException {
         return ValidationUtils.validateAndThrowErrorIfInvalid(new MultiLineString(MULTI_LINE_STRING, coordinates));
+    }
+
+    /**
+     * Creates a validated MultiLineString with an optional RFC 7946 bounding box.
+     *
+     * @param coordinates the line coordinate sequences
+     * @param bbox the optional 2D or 3D bounding box
+     * @return a validated MultiLineString
+     * @throws GeoJsonValidationException if the geometry or bounding box is invalid
+     */
+    public static MultiLineString of(List<List<Position>> coordinates, BoundingBox bbox) {
+        return ValidationUtils.validateAndThrowErrorIfInvalid(new MultiLineString(MULTI_LINE_STRING, coordinates, bbox));
     }
 
     /**
@@ -136,6 +166,7 @@ public final class MultiLineString extends Geometry {
                 .map(Position::validate).filter(ValidationResult::hasErrors)
                 .map(ValidationResult::getErrors)
                 .forEach(errors::addAll);
+        addBboxValidationErrors(errors);
 
         return new ValidationResult(errors);
     }
@@ -160,6 +191,13 @@ public final class MultiLineString extends Geometry {
         return coordinates;
     }
 
+    @Override
+    int getCoordinateDimension() {
+        return coordinateDimensionOf(CollectionUtils.emptyIfNull(coordinates).stream()
+                .filter(Objects::nonNull)
+                .flatMap(List::stream));
+    }
+
     /**
      * Returns a string representation of this {@link MultiLineString} object,
      * including its type and the list of coordinates.
@@ -168,7 +206,7 @@ public final class MultiLineString extends Geometry {
      */
     @Override
     public String toString() {
-        return MessageFormat.format("MultiLineString'{'type=''{0}'', coordinates={1}'}'", type, coordinates);
+        return MessageFormat.format("MultiLineString'{'type=''{0}'', coordinates={1}{2}'}'", type, coordinates, bbox == null ? "" : ", bbox=" + bbox);
     }
 
     /**
@@ -187,7 +225,7 @@ public final class MultiLineString extends Geometry {
             return false;
         }
 
-        return type.equals(that.type) && coordinates.equals(that.coordinates);
+        return type.equals(that.type) && coordinates.equals(that.coordinates) && Objects.equals(bbox, that.bbox);
     }
 
     /**
@@ -201,6 +239,7 @@ public final class MultiLineString extends Geometry {
     @Override
     public int hashCode() {
         int result = type.hashCode();
-        return 31 * result + coordinates.hashCode();
+        result = 31 * result + coordinates.hashCode();
+        return bbox == null ? result : 31 * result + bbox.hashCode();
     }
 }
