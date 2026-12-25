@@ -19,12 +19,14 @@ package com.github.nramc.geojson.domain;
 import static com.github.nramc.geojson.constant.GeoJsonType.FEATURE;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.github.nramc.geojson.validator.GeoJsonValidationException;
 import com.github.nramc.geojson.validator.Validatable;
 import com.github.nramc.geojson.validator.ValidationError;
 import com.github.nramc.geojson.validator.ValidationResult;
 import com.github.nramc.geojson.validator.ValidationUtils;
+import java.io.Serial;
 import java.io.Serializable;
 import java.text.MessageFormat;
 import java.util.HashSet;
@@ -52,7 +54,10 @@ import org.apache.commons.lang3.StringUtils;
  */
 public non-sealed class Feature extends GeoJson implements Validatable, Serializable {
 
-    private final String id;
+    @Serial
+    private static final long serialVersionUID = -2289506765062822864L;
+
+    private final Serializable id;
     private final Geometry geometry;
     private final Map<String, Serializable> properties;
 
@@ -82,13 +87,25 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
     @JsonCreator
     public Feature(
             @JsonProperty("type") String type,
-            @JsonProperty("id") String id,
+            @JsonProperty("id") Serializable id,
             @JsonProperty("geometry") Geometry geometry,
             @JsonProperty("properties") Map<String, Serializable> properties) {
         super(type);
         this.id = id;
         this.geometry = geometry;
         this.properties = Map.copyOf(MapUtils.emptyIfNull(properties));
+    }
+
+    /**
+     * Constructs a Feature using the legacy string identifier API.
+     *
+     * @param type       The type of the feature.
+     * @param id         The string identifier, or null if none is provided.
+     * @param geometry   The geometry representing the feature's shape.
+     * @param properties A map of properties associated with the feature.
+     */
+    public Feature(String type, String id, Geometry geometry, Map<String, Serializable> properties) {
+        this(type, (Serializable) id, geometry, properties);
     }
 
     /**
@@ -105,6 +122,19 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
      * @throws GeoJsonValidationException if the Feature is invalid according to GeoJSON validation rules.
      */
     public static Feature of(String id, Geometry geometry, Map<String, Serializable> properties) {
+        return of((Serializable) id, geometry, properties);
+    }
+
+    /**
+     * Factory method to create a validated {@link Feature} with a string or numeric id.
+     *
+     * @param id         The string or numeric identifier, or null if none is provided.
+     * @param geometry   The geometry representing the feature's shape. Can be null for an unlocated feature.
+     * @param properties A map of properties associated with the feature. Can be empty or null.
+     * @return A validated {@link Feature} object.
+     * @throws GeoJsonValidationException if the Feature is invalid according to GeoJSON validation rules.
+     */
+    public static Feature of(Serializable id, Geometry geometry, Map<String, Serializable> properties) {
         return ValidationUtils.validateAndThrowErrorIfInvalid(new Feature(FEATURE, id, geometry, MapUtils.emptyIfNull(properties)));
     }
 
@@ -167,11 +197,23 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
     /**
      * Gets the identifier for the Feature.
      *
-     * <p>The id is optional in GeoJSON and can be null if no identifier is provided.</p>
+     * <p>The id is optional in GeoJSON and can be null if no identifier is provided. Numeric ids are returned as
+     * strings here for compatibility; use {@link #getIdValue()} to retain their type.</p>
      *
      * @return The id of the feature, or null if not provided.
      */
+    @JsonIgnore
     public String getId() {
+        return id == null ? null : id.toString();
+    }
+
+    /**
+     * Gets the identifier in its original string or numeric form.
+     *
+     * @return The id as a string or number, or null if not provided.
+     */
+    @JsonProperty("id")
+    public Serializable getIdValue() {
         return id;
     }
 
@@ -192,6 +234,9 @@ public non-sealed class Feature extends GeoJson implements Validatable, Serializ
         Set<ValidationError> errors = new HashSet<>();
         if (StringUtils.isBlank(type) || !Objects.equals(type, FEATURE)) {
             errors.add(ValidationError.of("type", "type '%s' is not valid. expected '%s'".formatted(type, FEATURE), "type.invalid"));
+        }
+        if (id != null && !(id instanceof String) && !(id instanceof Number)) {
+            errors.add(ValidationError.of("id", "id must be a string or number", "id.invalid"));
         }
         Optional.ofNullable(geometry).map(Geometry::validate)
                 .filter(ValidationResult::hasErrors)
