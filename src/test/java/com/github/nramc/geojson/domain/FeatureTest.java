@@ -95,6 +95,50 @@ class FeatureTest {
     }
 
     @Test
+    void numericId_shouldPreserveJsonNumberAndExposeTypedValue() {
+        String json = """
+                {
+                  "type": "Feature",
+                  "id": 42,
+                  "geometry": null,
+                  "properties": {}
+                }""";
+
+        GeoJson deserialized = JSON_MAPPER.readValue(json, GeoJson.class);
+        assertThat(deserialized).isInstanceOf(Feature.class);
+        Feature feature = (Feature) deserialized;
+
+        assertThat(feature.getId()).isEqualTo("42");
+        assertThat(feature.getIdValue()).isEqualTo(42);
+        assertThat(feature.isValid()).isTrue();
+
+        String serializedJson = JSON_MAPPER.writeValueAsString(feature);
+        assertThat(serializedJson.indexOf("\"id\"")).isEqualTo(serializedJson.lastIndexOf("\"id\""));
+        JsonNode serialized = JSON_MAPPER.readTree(serializedJson);
+        assertThat(serialized.get("id").isNumber()).isTrue();
+        assertThat(serialized.get("id").asInt()).isEqualTo(42);
+    }
+
+    @Test
+    void numericId_factoryShouldAcceptNumbers() {
+        Feature feature = Feature.of(42, null, Map.of());
+
+        assertThat(feature.getId()).isEqualTo("42");
+        assertThat(feature.getIdValue()).isEqualTo(42);
+    }
+
+    @Test
+    void invalidId_shouldFailValidation() {
+        Feature feature = new Feature(FEATURE, Boolean.TRUE, null, Map.of());
+
+        assertThat(feature.validate().getErrors())
+                .extracting(ValidationError::getKey)
+                .contains("id.invalid");
+        assertThatThrownBy(() -> Feature.of((Serializable) Boolean.TRUE, null, Map.of()))
+                .isInstanceOf(GeoJsonValidationException.class);
+    }
+
+    @Test
     void checkFeatureProperties_shouldSatisfyAsExpected() {
         Feature feature = Feature.of("a9fa1f6a-b1b2-4030-b02f-b3d451558656", Point.of(45.0, 45.0), Map.of("name", "Park"));
         assertThat(feature).isNotNull()
