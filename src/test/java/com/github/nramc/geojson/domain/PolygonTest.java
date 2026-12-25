@@ -73,6 +73,41 @@ class PolygonTest {
     }
 
     @Test
+    void factory_shouldNormalizeExteriorAndHoleWindingForSerialization() {
+        List<Position> clockwiseExterior = List.of(
+                Position.of(100, 0), Position.of(100, 1), Position.of(101, 1), Position.of(101, 0), Position.of(100, 0));
+        List<Position> counterclockwiseHole = List.of(
+                Position.of(100.8, 0.8), Position.of(100.2, 0.8), Position.of(100.2, 0.2),
+                Position.of(100.8, 0.2), Position.of(100.8, 0.8));
+        PolygonCoordinates coordinates = new PolygonCoordinates(clockwiseExterior, List.of(counterclockwiseHole));
+
+        Polygon polygon = Polygon.of(coordinates);
+
+        assertThat(polygon.getCoordinates().getExterior()).containsExactlyElementsOf(EXTERIOR_RING);
+        assertThat(polygon.getCoordinates().getHoles()).containsExactly(INTERIOR_RING);
+        assertThat(JSON_MAPPER.readTree(JSON_MAPPER.writeValueAsString(polygon)))
+                .isEqualTo(JSON_MAPPER.readTree(POLYGON_WITH_HOLES_JSON));
+    }
+
+    @Test
+    void deserialization_shouldAcceptOppositeExteriorWinding() {
+        String clockwiseExterior = """
+                { "type": "Polygon", "coordinates": [
+                    [ [100.0, 0.0], [100.0, 1.0], [101.0, 1.0], [101.0, 0.0], [100.0, 0.0] ],
+                    [ [100.8, 0.8], [100.2, 0.8], [100.2, 0.2], [100.8, 0.2], [100.8, 0.8] ]
+                ] }""";
+
+        Polygon polygon = JSON_MAPPER.readValue(clockwiseExterior, Polygon.class);
+
+        assertThat(polygon.isValid()).isTrue();
+        assertThat(polygon.getCoordinates().getExterior()).containsExactly(
+                Position.of(100, 0), Position.of(100, 1), Position.of(101, 1), Position.of(101, 0), Position.of(100, 0));
+        assertThat(polygon.getCoordinates().getHoles()).containsExactly(List.of(
+                Position.of(100.8, 0.8), Position.of(100.2, 0.8), Position.of(100.2, 0.2),
+                Position.of(100.8, 0.2), Position.of(100.8, 0.8)));
+    }
+
+    @Test
     void deserialization_withValidExteriorAndHoles_withBaseTypeGeometry_shouldCreateValidObject() {
         Geometry obj = JSON_MAPPER.readValue(POLYGON_WITH_HOLES_JSON, Geometry.class);
 

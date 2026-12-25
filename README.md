@@ -64,6 +64,9 @@ does not round or reduce coordinate precision; callers control the precision of 
 ### Validation policies
 
 - Empty coordinate arrays are rejected by validation and eager factory methods.
+- Polygon and MultiPolygon factory methods normalize exterior rings to counterclockwise winding
+  and holes to clockwise winding. Deserialization accepts opposite-wound rings for compatibility;
+  validation does not reject them.
 - `GeometryCollection` rejects nested `GeometryCollection` objects. This is an intentional library
   restriction, not a requirement imposed by RFC 7946.
 - A supplied `bbox` is preserved as a `BoundingBox`. It must contain four 2D or six 3D values and

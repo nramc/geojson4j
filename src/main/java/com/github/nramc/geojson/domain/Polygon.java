@@ -133,7 +133,7 @@ public final class Polygon extends Geometry {
      * @return A validated {@link Polygon} object.
      */
     public static Polygon of(PolygonCoordinates coordinates) {
-        return ValidationUtils.validateAndThrowErrorIfInvalid(new Polygon(POLYGON, coordinates));
+        return ValidationUtils.validateAndThrowErrorIfInvalid(new Polygon(POLYGON, PolygonCoordinates.withNormalizedWinding(coordinates)));
     }
 
     /**
@@ -144,7 +144,8 @@ public final class Polygon extends Geometry {
      * @return a validated Polygon
      */
     public static Polygon of(PolygonCoordinates coordinates, BoundingBox bbox) {
-        return ValidationUtils.validateAndThrowErrorIfInvalid(new Polygon(POLYGON, coordinates, bbox));
+        return ValidationUtils.validateAndThrowErrorIfInvalid(
+                new Polygon(POLYGON, PolygonCoordinates.withNormalizedWinding(coordinates), bbox));
     }
 
     /**

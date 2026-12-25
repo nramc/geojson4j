@@ -73,6 +73,37 @@ class MultiPolygonTest {
     }
 
     @Test
+    void factory_shouldNormalizePolygonWinding() {
+        List<Position> clockwiseExterior = List.of(
+                Position.of(100, 0), Position.of(100, 1), Position.of(101, 1), Position.of(101, 0), Position.of(100, 0));
+        List<Position> counterclockwiseHole = List.of(
+                Position.of(100.8, 0.8), Position.of(100.2, 0.8), Position.of(100.2, 0.2),
+                Position.of(100.8, 0.2), Position.of(100.8, 0.8));
+        PolygonCoordinates coordinates = new PolygonCoordinates(clockwiseExterior, List.of(counterclockwiseHole));
+
+        MultiPolygon multiPolygon = MultiPolygon.of(List.of(coordinates));
+
+        assertThat(multiPolygon.getCoordinates().getFirst().getExterior()).containsExactlyElementsOf(EXTERIOR_RING);
+        assertThat(multiPolygon.getCoordinates().getFirst().getHoles()).containsExactly(INTERIOR_RING);
+        assertThat(JSON_MAPPER.readTree(JSON_MAPPER.writeValueAsString(multiPolygon)))
+                .isEqualTo(JSON_MAPPER.readTree(POLYGON_WITH_HOLES_JSON));
+    }
+
+    @Test
+    void deserialization_shouldAcceptOppositeExteriorWinding() {
+        String clockwiseExterior = """
+                { "type": "MultiPolygon", "coordinates": [
+                    [ [ [100.0, 0.0], [100.0, 1.0], [101.0, 1.0], [101.0, 0.0], [100.0, 0.0] ] ]
+                ] }""";
+
+        MultiPolygon multiPolygon = JSON_MAPPER.readValue(clockwiseExterior, MultiPolygon.class);
+
+        assertThat(multiPolygon.isValid()).isTrue();
+        assertThat(multiPolygon.getCoordinates().getFirst().getExterior()).containsExactly(
+                Position.of(100, 0), Position.of(100, 1), Position.of(101, 1), Position.of(101, 0), Position.of(100, 0));
+    }
+
+    @Test
     void deserialization_withValidExterior_andWithBaseTypeGeometry_shouldCreateValidObject() {
         Geometry geometry = JSON_MAPPER.readValue(POLYGON_WITH_HOLES_JSON, Geometry.class);
 
