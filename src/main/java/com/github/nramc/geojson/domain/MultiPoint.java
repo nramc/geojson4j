@@ -37,7 +37,7 @@ import org.apache.commons.lang3.StringUtils;
 /**
  * Represents a GeoJSON MultiPoint geometry object.
  *
- * <p>A MultiPoint object contains multiple Position objects, which represent individual points in 2D or 3D space.
+ * <p>A MultiPoint object contains one or more Position objects, which represent individual points in 2D or 3D space.
  * The MultiPoint class validates the coordinates and ensures they meet the expected criteria for GeoJSON format.
  * </p>
  *
@@ -133,7 +133,7 @@ public final class MultiPoint extends Geometry {
      * <ul>
      *     <li>Validates that the type is "MultiPoint".</li>
      *     <li>Ensures the coordinates are not empty or null.</li>
-     *     <li>Checks that there are at least 2 coordinates.</li>
+     *     <li>Ensures the coordinates contain at least one position.</li>
      *     <li>Validates each Position in the coordinates list.</li>
      * </ul>
      * </p>
@@ -149,10 +149,6 @@ public final class MultiPoint extends Geometry {
         if (CollectionUtils.isEmpty(coordinates)) {
             errors.add(ValidationError.of("coordinates", "coordinates should not be empty/blank", "coordinates.invalid.empty"));
         }
-        if (CollectionUtils.size(coordinates) < 2) {
-            errors.add(ValidationError.of("coordinates", "coordinates is not valid, minimum 2 positions required", "coordinates.invalid.min.length"));
-        }
-
         CollectionUtils.emptyIfNull(coordinates).stream().map(Position::validate)
                 .filter(ValidationResult::hasErrors)
                 .map(ValidationResult::getErrors)

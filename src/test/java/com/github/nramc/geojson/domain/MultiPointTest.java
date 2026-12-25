@@ -104,6 +104,27 @@ class MultiPointTest {
     }
 
     @Test
+    void factory_withSinglePosition_shouldCreateValidObject() {
+        MultiPoint multiPoint = MultiPoint.of(Position.of(100, 0));
+
+        assertThat(multiPoint.isValid()).isTrue();
+        assertThat(JSON_MAPPER.writeValueAsString(multiPoint)).isEqualToIgnoringWhitespace("""
+                { "type": "MultiPoint", "coordinates": [ [100.0, 0.0] ] }""");
+    }
+
+    @Test
+    void deserialization_withSinglePosition_shouldCreateValidObject() {
+        String json = """
+                { "type": "MultiPoint", "coordinates": [ [100.0, 0.0] ] }""";
+
+        GeoJson geoJson = JSON_MAPPER.readValue(json, GeoJson.class);
+
+        assertThat(geoJson).isInstanceOf(MultiPoint.class)
+                .satisfies(obj -> assertThat(obj.isValid()).isTrue());
+        assertThat(((MultiPoint) geoJson).getCoordinates()).containsExactly(Position.of(100, 0));
+    }
+
+    @Test
     void deserialization_withValidLongitudeAndLatitudeAndAltitude_shouldProvideValidObject() {
         String json = """
                 { "type": "MultiPoint", "coordinates": [ [100.0, 0.0, 5.0], [101.0, 1.0, 5.0] ] }""";
@@ -148,7 +169,6 @@ class MultiPointTest {
             { "type": "MultiPoint", "coordinates": [ [100.0, 180.0, 5.0], [101.0, 1.0, 5.0] ] };    coordinates.latitude.invalid
             { "type": "MultiPoint", "coordinates": [ [-200.0, 0.0, 5.0], [101.0, 1.0, 5.0] ] };     coordinates.longitude.invalid
             { "type": "MultiPoint", "coordinates": [ [100.0, 0.0, 5.0], [101.0, -100.0, 5.0] ] };   coordinates.latitude.invalid
-            { "type": "MultiPoint", "coordinates": [ [100.0, 0.0, 5.0] ] };                         coordinates.invalid.min.length
             { "type": "MultiPoint", "coordinates": [ [200.0, 0.0, 5.0], [201.0, 1.0, 5.0] ] };      coordinates.longitude.invalid
             { "type": "MultiPoint", "coordinates": [ [100.0, 100.0, 5.0], [101.0, 100.0, 5.0] ] };  coordinates.latitude.invalid
             """)
@@ -178,7 +198,6 @@ class MultiPointTest {
             { "type": "MultiPoint", "coordinates": [ [100.0, 180.0, 5.0], [101.0, 1.0, 5.0] ] };    coordinates.latitude.invalid
             { "type": "MultiPoint", "coordinates": [ [-200.0, 0.0, 5.0], [101.0, 1.0, 5.0] ] };     coordinates.longitude.invalid
             { "type": "MultiPoint", "coordinates": [ [100.0, 0.0, 5.0], [101.0, -100.0, 5.0] ] };   coordinates.latitude.invalid
-            { "type": "MultiPoint", "coordinates": [ [100.0, 0.0, 5.0] ] };                         coordinates.invalid.min.length
             { "type": "MultiPoint", "coordinates": [ [200.0, 0.0, 5.0], [201.0, 1.0, 5.0] ] };      coordinates.longitude.invalid
             { "type": "MultiPoint", "coordinates": [ [100.0, 100.0, 5.0], [101.0, 100.0, 5.0] ] };  coordinates.latitude.invalid
             """)
@@ -207,7 +226,6 @@ class MultiPointTest {
             { "type": "MultiPoint", "coordinates": [ [100.0, 180.0, 5.0], [101.0, 1.0, 5.0] ] };    coordinates.latitude.invalid
             { "type": "MultiPoint", "coordinates": [ [-200.0, 0.0, 5.0], [101.0, 1.0, 5.0] ] };     coordinates.longitude.invalid
             { "type": "MultiPoint", "coordinates": [ [100.0, 0.0, 5.0], [101.0, -100.0, 5.0] ] };   coordinates.latitude.invalid
-            { "type": "MultiPoint", "coordinates": [ [100.0, 0.0, 5.0] ] };                         coordinates.invalid.min.length
             { "type": "MultiPoint", "coordinates": [ [200.0, 0.0, 5.0], [201.0, 1.0, 5.0] ] };      coordinates.longitude.invalid
             { "type": "MultiPoint", "coordinates": [ [100.0, 100.0, 5.0], [101.0, 100.0, 5.0] ] };  coordinates.latitude.invalid
             """)
@@ -229,7 +247,6 @@ class MultiPointTest {
     static Stream<Arguments> eagerValidation_whenPositionsAsList() {
         return Stream.of(
                 Arguments.of("coordinates", "coordinates.invalid.empty", List.of()),
-                Arguments.of("coordinates", "coordinates.invalid.min.length", List.of(Position.of(100.012, 45.123456))),
                 Arguments.of("coordinates", "coordinates.longitude.invalid", List.of(Position.of(100.012, 45.123456), new Position(new double[]{-190, 45}))),
                 Arguments.of("coordinates", "coordinates.latitude.invalid", List.of(Position.of(100.012, 45.123456), new Position(new double[]{-180, 145})))
         );
@@ -252,7 +269,6 @@ class MultiPointTest {
     static Stream<Arguments> eagerValidation_whenPositionsAsVararg() {
         return Stream.of(
                 Arguments.of("coordinates", "coordinates.invalid.empty", null),
-                Arguments.of("coordinates", "coordinates.invalid.min.length", new Position[]{Position.of(100.012, 45.123456)}),
                 Arguments.of("coordinates", "coordinates.longitude.invalid", new Position[]{Position.of(100.012, 45.123456), new Position(new double[]{-190, 45})}),
                 Arguments.of("coordinates", "coordinates.latitude.invalid", new Position[]{Position.of(100.012, 45.123456), new Position(new double[]{-180, 145})})
         );
