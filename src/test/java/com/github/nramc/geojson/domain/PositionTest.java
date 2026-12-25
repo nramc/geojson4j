@@ -66,8 +66,22 @@ class PositionTest {
                 .satisfies(obj -> assertThat(obj.getAltitude()).isIn(Double.NaN));
     }
 
+    @Test
+    void deserialization_withAdditionalOrdinates_shouldIgnoreValuesAfterAltitude() {
+        Position position = JSON_MAPPER.readValue("[24.1, 56.3, 10.0, 99.0]", Position.class);
+
+        assertThat(position.isValid()).isTrue();
+        assertThat(position.getCoordinates()).containsExactly(24.1, 56.3, 10.0);
+        assertThat(JSON_MAPPER.writeValueAsString(position)).isEqualTo("[24.1,56.3,10.0]");
+    }
+
+    @Test
+    void factory_withAdditionalOrdinates_shouldFailValidation() {
+        assertThrows(GeoJsonValidationException.class, () -> Position.of(new double[]{24.1, 56.3, 10.0, 99.0}));
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"[24.1]", "[]", "[1, 2, 3, 4]", "[-190, 90]", "[100.0, -180]", "[190, 74]", "[80.0, 98.0]"})
+    @ValueSource(strings = {"[24.1]", "[]", "[-190, 90]", "[100.0, -180]", "[190, 74]", "[80.0, 98.0]"})
     void deserialization_withInvalidValues_shouldThrowSerializationError(String jsonString) {
         Position position = JSON_MAPPER.readValue(jsonString, Position.class);
         assertThat(position).isNotNull().extracting(Position::isValid).isEqualTo(false);

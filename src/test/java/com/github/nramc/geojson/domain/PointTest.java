@@ -86,6 +86,18 @@ class PointTest {
     }
 
     @Test
+    void deserialization_withAdditionalOrdinates_shouldIgnoreValuesAfterAltitude() {
+        String jsonString = """
+                { "type": "Point", "coordinates": [60.8, 20.5, 54.7, 11.2] }""";
+        Point point = JSON_MAPPER.readValue(jsonString, Point.class);
+
+        assertThat(point.isValid()).isTrue();
+        assertThat(point.getCoordinates().getCoordinates()).isEqualTo(new double[]{60.8, 20.5, 54.7});
+        assertThat(JSON_MAPPER.writeValueAsString(point)).isEqualToIgnoringWhitespace("""
+                { "type": "Point", "coordinates": [60.8, 20.5, 54.7] }""");
+    }
+
+    @Test
     void deserialization_withValidLongitudeAndLatitudeAndAltitude_withGeometryBaseType_shouldCreateValidObject() {
         String jsonString = """
                 { "type": "Point", "coordinates": [60.8, 20.5, 54.7] }""";
@@ -103,9 +115,7 @@ class PointTest {
     @ParameterizedTest
     @CsvSource(quoteCharacter = '"', delimiter = ';', textBlock = """
             # GeoJson,                                                          Expected Error
-            { "type": "Point", "coordinates": [60.8, 20.5, 54.7, 11.2] };       coordinates.length.invalid
             { "type": "Point", "coordinates": [] };                             coordinates.length.invalid
-            { "type": "Point", "coordinates": [60.8, 20.5, 54.7, 10.4, 15.7] }; coordinates.length.invalid
             { "type": "Point", "coordinates": [60.8] };                         coordinates.length.invalid
             { "type": "Point", "coordinates": [-190.0, 20.5] };                 coordinates.longitude.invalid
             { "type": "Point", "coordinates": [-190.0, 20.5, 54.7] };           coordinates.longitude.invalid

@@ -66,9 +66,8 @@ public class Position implements Validatable, Serializable {
     }
 
     /**
-     * Constructs a Point with the given latitude, longitude and optional altitude.
-     * Does not perform validation eagerly.
-     * This constructor is typically used for deserialization of JSON data.
+     * Constructs a Position from a coordinate array without eager validation.
+     * Use {@link #of(double[])} to create a validated position.
      *
      * <p>If object created using constructor directly, then use below option for validation,</p>
      * <ol>
@@ -78,9 +77,19 @@ public class Position implements Validatable, Serializable {
      *
      * @param coordinates [longitude, latitude, altitude]
      */
-    @JsonCreator
     public Position(double[] coordinates) {
         this.coordinates = coordinates;
+    }
+
+    /**
+     * Creates a Position from a JSON coordinate array, ignoring ordinates after altitude.
+     *
+     * @param coordinates the JSON coordinate array
+     * @return a Position containing at most the first three ordinates
+     */
+    @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+    public static Position fromJson(double[] coordinates) {
+        return new Position(coordinates.length > 3 ? Arrays.copyOf(coordinates, 3) : coordinates);
     }
 
     /**

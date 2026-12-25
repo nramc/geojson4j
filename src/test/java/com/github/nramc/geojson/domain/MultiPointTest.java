@@ -163,7 +163,6 @@ class MultiPointTest {
     @CsvSource(quoteCharacter = '"', delimiter = ';', textBlock = """
             # GeoJson,                                                                              Expected Error
             { "type": "MultiPoint", "coordinates": [ ] };                                           coordinates.invalid.empty
-            { "type": "MultiPoint", "coordinates": [ [200.0, 0.0, 5.0], [101.0, 1.0, 5.0, 4.0] ] }; coordinates.length.invalid
             { "type": "MultiPoint", "coordinates": [ [200.0, 0.0, 5.0], [101.0] ] };                coordinates.length.invalid
             { "type": "MultiPoint", "coordinates": [ [200.0, 0.0, 5.0], [101.0, 1.0, 5.0] ] };      coordinates.longitude.invalid
             { "type": "MultiPoint", "coordinates": [ [100.0, 180.0, 5.0], [101.0, 1.0, 5.0] ] };    coordinates.latitude.invalid
@@ -192,7 +191,6 @@ class MultiPointTest {
     @CsvSource(quoteCharacter = '"', delimiter = ';', textBlock = """
             # GeoJson,                                                                              Expected Error
             { "type": "MultiPoint", "coordinates": [ ] };                                           coordinates.invalid.empty
-            { "type": "MultiPoint", "coordinates": [ [200.0, 0.0, 5.0], [101.0, 1.0, 5.0, 4.0] ] }; coordinates.length.invalid
             { "type": "MultiPoint", "coordinates": [ [200.0, 0.0, 5.0], [101.0] ] };                coordinates.length.invalid
             { "type": "MultiPoint", "coordinates": [ [200.0, 0.0, 5.0], [101.0, 1.0, 5.0] ] };      coordinates.longitude.invalid
             { "type": "MultiPoint", "coordinates": [ [100.0, 180.0, 5.0], [101.0, 1.0, 5.0] ] };    coordinates.latitude.invalid
@@ -220,7 +218,6 @@ class MultiPointTest {
     @CsvSource(quoteCharacter = '"', delimiter = ';', textBlock = """
             # GeoJson,                                                                              Expected Error
             { "type": "MultiPoint", "coordinates": [ ] };                                           coordinates.invalid.empty
-            { "type": "MultiPoint", "coordinates": [ [200.0, 0.0, 5.0], [101.0, 1.0, 5.0, 4.0] ] }; coordinates.length.invalid
             { "type": "MultiPoint", "coordinates": [ [200.0, 0.0, 5.0], [101.0] ] };                coordinates.length.invalid
             { "type": "MultiPoint", "coordinates": [ [200.0, 0.0, 5.0], [101.0, 1.0, 5.0] ] };      coordinates.longitude.invalid
             { "type": "MultiPoint", "coordinates": [ [100.0, 180.0, 5.0], [101.0, 1.0, 5.0] ] };    coordinates.latitude.invalid
